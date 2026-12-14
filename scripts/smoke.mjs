@@ -2,7 +2,9 @@
 // backup export and restore. It writes test memories in the project "smoke-test" and the
 // restore REPLACES THE WHOLE DATABASE, so run it only on a fresh or throwaway installation.
 // Usage: node scripts/smoke.mjs --yes-replace-database [--app=http://127.0.0.1:3001] [--dashboard=http://127.0.0.1:3002]
+//   [--compose=compose.local.yaml]: also makes a restore fail halfway, through docker compose.
 // Reads MCP_API_KEY and DASHBOARD_PASSWORD from .env and never prints them.
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -13,6 +15,7 @@ if (!process.argv.includes("--yes-replace-database")) {
 }
 const APP = arg("app", "http://127.0.0.1:3001");
 const DASH = arg("dashboard", "http://127.0.0.1:3002");
+const COMPOSE = arg("compose", "");
 const env = Object.fromEntries(readFileSync(fileURLToPath(new URL("../.env", import.meta.url)), "utf8")
   .split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 const KEY = { Authorization: `Bearer ${env.MCP_API_KEY}`, "Content-Type": "application/json" };
@@ -115,15 +118,21 @@ const later = await post(`${APP}/api/knowledge`, {
 });
 check(later.body.id, "memory written after the backup");
 
-// A dump cut short keeps its table of contents, so it passes validation and fails halfway
-// through the restore: the whole restore must roll back.
-const cut = bytes.subarray(0, Math.floor(bytes.length * 0.8));
-const cutToken = (await json(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": "cut.dump" }, body: cut, timeout: 600000 })).body.token;
-if (cutToken) {
-  const failed = await post(`${DASH}/dashboard/api/backup/restore`, { token: cutToken, confirm: "RESTAURAR" }, session, 600000);
-  check(failed.status === 500, "a broken backup fails to restore");
-} else console.log("ok: the broken backup was already refused at validation");
-check((await json(`${APP}/api/knowledge/${later.body.id}`, { headers: KEY })).status === 200, "after the failed restore every memory is still there");
+const upload = (body, name) => json(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": name }, body, timeout: 600000 });
+check((await upload(bytes.subarray(0, Math.floor(bytes.length * 0.8)), "cut.dump")).status === 400, "a backup cut short is refused before anything changes");
+
+if (COMPOSE) {
+  // Another session holds a lock on the memories past the restore's 60 s lock_timeout, so the
+  // restore fails after it started: the single transaction must leave every memory in place.
+  const held = (await upload(bytes, "locked.dump")).body.token;
+  const locker = spawn("docker", ["compose", "-f", COMPOSE, "exec", "-T", "postgres", "psql", "-U", "hipocampo", "-d", "knowledge", "-c",
+    "BEGIN; LOCK TABLE knowledge_entries IN ACCESS SHARE MODE; SELECT pg_sleep(90); COMMIT;"], { stdio: "ignore" });
+  await new Promise((res) => setTimeout(res, 3000));
+  const failed = await post(`${DASH}/dashboard/api/backup/restore`, { token: held, confirm: "RESTAURAR" }, session, 600000);
+  locker.kill();
+  check(failed.status === 500, "a restore that fails halfway reports the failure");
+  check((await json(`${APP}/api/knowledge/${later.body.id}`, { headers: KEY })).status === 200, "after the failed restore every memory is still there");
+}
 const validated = await json(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": "smoke.dump" }, body: bytes, timeout: 600000 });
 check(validated.status === 200 && validated.body.token, `backup validated (${validated.body.summary?.entries} memories in the file)`);
 const restored = await post(`${DASH}/dashboard/api/backup/restore`, { token: validated.body.token, confirm: "RESTAURAR" }, session, 600000);
