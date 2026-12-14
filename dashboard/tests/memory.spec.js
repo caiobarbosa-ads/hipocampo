@@ -173,6 +173,8 @@ test('the curator keeps memory organized inside the server and refuses unsafe mo
       },
     };
     const curator = createCurator({ pool: db, memory, updateKnowledge: update, supersede, llm, log: () => {} });
+    const ids = async () => (await db.query('SELECT id FROM knowledge_entries')).rows.map((r) => r.id);
+    const before = await ids();
     const run = await curator.run({ reason: 'teste' });
     const actions = readable(run).actions.map((a) => a.action);
     expect(actions).toEqual(expect.arrayContaining(['arquivou episódio vencido', 'tipo decision → decisao', 'juntou duplicata idêntica', 'dividiu em 2', 'separou palavras grudadas']));
@@ -197,6 +199,8 @@ test('the curator keeps memory organized inside the server and refuses unsafe mo
     expect((await status(lossy.id)).status).toBe('active');
     const history = await curator.status();
     expect(history.runs).toHaveLength(2);
+    // The README promise: the curator archives and supersedes, it never deletes a memory.
+    expect(await ids()).toEqual(expect.arrayContaining(before));
     expect(history.llm.ready).toBe(true);
   } finally { await db.close(); }
 });

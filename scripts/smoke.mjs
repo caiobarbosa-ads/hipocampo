@@ -61,6 +61,30 @@ for (const started = Date.now(); !found && Date.now() - started < 20 * 60000;) {
 }
 check(found, "search finds the memory");
 
+step("Local reranker (no ANTHROPIC_API_KEY: bge-reranker-v2-m3 on this machine)");
+const details = (await json(`${APP}/health`, { headers: KEY })).body;
+if (!env.ANTHROPIC_API_KEY) check(details.reranker === "local" && /bge-reranker-v2-m3/.test(details.rerankerModel), "without a key the reranker is the local model");
+let reranked = false;
+for (const started = Date.now(); !reranked && Date.now() - started < 10 * 60000;) {
+  const r = await post(`${APP}/api/search`, { query: "lighthouse door paint", project: "smoke-test" }, KEY, 10 * 60000).catch(() => ({ body: {} }));
+  reranked = typeof r.body.results?.[0]?.rerank_score === "number";
+  if (!reranked) { console.log("  reranker still loading, trying again in 15 s"); await new Promise((res) => setTimeout(res, 15000)); }
+}
+check(reranked, "search results carry a reranker score");
+
+step("MCP over Streamable HTTP (what Claude Code, Codex and Antigravity use)");
+const MCP_HEADERS = { ...KEY, Accept: "application/json, text/event-stream" };
+const rpc = (id, method, params) => post(`${APP}/mcp`, { jsonrpc: "2.0", id, method, params }, MCP_HEADERS, 10 * 60000);
+const init = await rpc(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "smoke", version: "1" } });
+check(init.status === 200 && init.body.result?.serverInfo, `MCP initialize (${init.body.result?.serverInfo?.name})`);
+check((await json(`${APP}/mcp`, { method: "POST", headers: { ...MCP_HEADERS, Authorization: "Bearer wrong" }, body: "{}" })).status === 401, "MCP refuses a wrong key");
+const tools = await rpc(2, "tools/list", {});
+const names = (tools.body.result?.tools || []).map((t) => t.name);
+check(["knowledge_search", "knowledge_write", "knowledge_get", "knowledge_state"].every((n) => names.includes(n)), `MCP lists ${names.length} tools`);
+const viaMcp = await rpc(3, "tools/call", { name: "knowledge_search", arguments: { query: "what colour is the lighthouse door", project: "smoke-test" } });
+const mcpText = (viaMcp.body.result?.content || []).map((c) => c.text).join("\n");
+check(!viaMcp.body.result?.isError && mcpText.includes(String(kept.body.id).slice(0, 8)), "knowledge_search over MCP finds the memory");
+
 step("Dashboard");
 const origin = { Origin: DASH, "Content-Type": "application/json" };
 check((await post(`${DASH}/dashboard/login`, { key: "wrong" }, origin)).status === 401, "wrong password refused");
@@ -84,6 +108,16 @@ const later = await post(`${APP}/api/knowledge`, {
   content: `Fictional memory written by scripts/smoke.mjs on ${stamp} after the backup was exported; the restore must remove it again.`,
 });
 check(later.body.id, "memory written after the backup");
+
+// A dump cut short keeps its table of contents, so it passes validation and fails halfway
+// through the restore: the whole restore must roll back.
+const cut = bytes.subarray(0, Math.floor(bytes.length * 0.8));
+const cutToken = (await json(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": "cut.dump" }, body: cut, timeout: 600000 })).body.token;
+if (cutToken) {
+  const failed = await post(`${DASH}/dashboard/api/backup/restore`, { token: cutToken, confirm: "RESTAURAR" }, session, 600000);
+  check(failed.status === 500, "a broken backup fails to restore");
+} else console.log("ok: the broken backup was already refused at validation");
+check((await json(`${APP}/api/knowledge/${later.body.id}`, { headers: KEY })).status === 200, "after the failed restore every memory is still there");
 const validated = await json(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": "smoke.dump" }, body: bytes, timeout: 600000 });
 check(validated.status === 200 && validated.body.token, `backup validated (${validated.body.summary?.entries} memories in the file)`);
 const restored = await post(`${DASH}/dashboard/api/backup/restore`, { token: validated.body.token, confirm: "RESTAURAR" }, session, 600000);
