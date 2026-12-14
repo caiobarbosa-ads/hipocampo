@@ -369,11 +369,13 @@ function asToolResult(value) {
 // Sent to every MCP client at connection: Claude Code puts it in the system prompt, so the rules
 // of use do not depend on each machine's CLAUDE.md.
 const MCP_INSTRUCTIONS = M.instructions.join("\n");
+// One version for the package, the MCP server and the release tag.
+const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 function buildMcpServer() {
   const server = new McpServer({
     name: "hipocampo",
-    version: "4.2.0"
+    version: PACKAGE_VERSION
   }, { instructions: MCP_INSTRUCTIONS });
 
   server.tool(
