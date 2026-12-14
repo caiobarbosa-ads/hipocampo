@@ -79,9 +79,13 @@ Automatic backups with cron and command-line restore: [docs/producao.en.md](docs
 
 To reach the same memory from several computers, install it on a Linux server with HTTPS: [docs/producao.en.md](docs/producao.en.md).
 
+## Security
+
+Each installation creates its own passwords and keys, and the repository holds none. The API and the MCP endpoint require a key; the dashboard uses a signed session cookie and a strict Content Security Policy, and loads nothing from other sites. The local and production Compose files publish the services only on `127.0.0.1`, and PostgreSQL publishes no port. Memories leave your server only if you set `ANTHROPIC_API_KEY`. Details, recommendations and how to report a vulnerability privately: [SECURITY.md](SECURITY.md).
+
 ## Development
 
-Tests: `npm ci` and `npm test` in `app/`; `npm ci`, `npx playwright install chromium firefox` and `npm test` in `dashboard/`. Before sending a change, run `node scripts/verificar.mjs` and only send it when it ends with `GATE OPEN`. Technical details: [app/README.md](app/README.md) and [dashboard/README.md](dashboard/README.md).
+Tests: `npm ci` and `npm test` in `app/`; `npm ci`, `npx playwright install chromium firefox` and `npm test` in `dashboard/`. How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md). Before sending a change, run `node scripts/verificar.mjs` and only send it when it ends with `GATE OPEN`. Technical details: [app/README.md](app/README.md) and [dashboard/README.md](dashboard/README.md).
 
 ## License
 
