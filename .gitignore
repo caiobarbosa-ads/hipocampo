@@ -1,0 +1,25 @@
+# Never published: local credentials and the maintainer's forbidden-term list
+acessos.md
+termos-proibidos.txt
+
+.env
+.env.*
+!.env.example
+*.env
+*.dump
+*.tar.gz
+*.key
+*.pem
+node_modules/
+postgres/
+models/
+configs/
+test-results/
+playwright-report/
+previews/
+backups/
+deploys.log
+compose.override.yaml
+
+# Local agent state
+.claude/

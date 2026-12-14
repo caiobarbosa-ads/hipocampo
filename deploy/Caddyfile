@@ -1,0 +1,16 @@
+# Automatic HTTPS (Let's Encrypt) for the app (API and MCP) and the dashboard.
+# The domains come from .env (APP_DOMAIN, DASHBOARD_DOMAIN) and must point to this server's IP.
+
+{$APP_DOMAIN} {
+	# No encode here: with gzip, Caddy holds back the headers of the MCP text/event-stream
+	# until enough bytes arrive, and the clients' GET /mcp never gets an answer.
+	# MCP Streamable HTTP streams its responses: no buffering in the proxy.
+	reverse_proxy app:3000 {
+		flush_interval -1
+	}
+}
+
+{$DASHBOARD_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy dashboard:3000
+}

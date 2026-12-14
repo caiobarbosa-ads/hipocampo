@@ -1,0 +1,118 @@
+# Production on your own server (guide: docs/producao.md). Run it through deploy/deploy.sh, which
+# reads the .env from the repository root. PostgreSQL publishes no port; app and dashboard listen
+# only on 127.0.0.1, so nothing reaches them from outside except through HTTPS:
+# - with APP_DOMAIN and DASHBOARD_DOMAIN in .env, the "https" profile starts the Caddy below on
+#   ports 80 and 443 (Let's Encrypt certificates, renewed automatically);
+# - if the server already has a reverse proxy, leave both empty and point the proxy at
+#   127.0.0.1:3001 (API and MCP) and 127.0.0.1:3002 (dashboard).
+name: hipocampo
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: knowledge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d knowledge"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      additional_contexts:
+        integrations: ./integrations
+    image: hipocampo-app:${GIT_COMMIT:-local}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      PORT: "3000"
+      DATABASE_URL: ${DATABASE_URL:?}
+      MCP_API_KEY: ${MCP_API_KEY:?}
+      EMBEDDING_MODEL: Xenova/bge-m3
+      EMBEDDING_DTYPE: q8
+      TRANSFORMERS_CACHE: /data/models
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Language memories are written and curated in: pt, es or en.
+      MEMORY_LANGUAGE: ${MEMORY_LANGUAGE:-pt}
+      # Time zone of the nightly curator (IANA name, such as America/Mexico_City).
+      TZ: ${TZ:-UTC}
+      PROJECT_ALIASES: ${PROJECT_ALIASES:-}
+      SOURCE_COMMIT: ${GIT_COMMIT:-local}
+    volumes:
+      - models-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging: *logging
+
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    image: hipocampo-dashboard:${GIT_COMMIT:-local}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3002:3000"
+    environment:
+      PORT: "3000"
+      DATABASE_URL: ${DATABASE_URL:?}
+      KNOWLEDGE_SERVER_URL: http://app:3000
+      MCP_API_KEY: ${MCP_API_KEY:?}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:?}
+      # Time zone of the daily activity and of backup file names.
+      TZ: ${TZ:-UTC}
+      KNOWLEDGE_PUBLIC_URL: ${KNOWLEDGE_PUBLIC_URL:-}
+      DASHBOARD_COOKIE_SECURE: ${DASHBOARD_COOKIE_SECURE:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  caddy:
+    image: caddy:2.10-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-}
+      DASHBOARD_DOMAIN: ${DASHBOARD_DOMAIN:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+      - dashboard
+    logging: *logging
+
+volumes:
+  postgres-data:
+  models-data:
+  caddy-data:
+  caddy-config:
