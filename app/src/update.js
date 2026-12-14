@@ -2,6 +2,9 @@ import { msg } from './messages.js';
 
 const columns = ['project', 'type', 'title', 'content', 'status', 'importance', 'source', 'metadata', 'summary', 'tags', 'valid_from', 'expires_at'];
 const casts = { metadata: '::jsonb', tags: '::text[]', valid_from: '::date', expires_at: '::timestamptz' };
+// The next updated_at, which is also the edit revision: always later than the last one, even when two
+// writes land in the same millisecond (PGlite keeps milliseconds) or the server clock steps back.
+export const NEXT_REVISION = "GREATEST(clock_timestamp(), updated_at + interval '1 millisecond')";
 export const publicColumns = 'id, project, type, title, content, status, importance, source, metadata, summary, tags, valid_from, verified_at, expires_at, superseded_by, created_at, updated_at';
 
 // Only YYYY-MM-DD (and full ISO times for expiry): a local format like 01/12/2026 is read
@@ -66,7 +69,7 @@ export function createKnowledgeUpdater({ pool, embed }) {
       // If text changed while the model ran, read it again before publishing its vector.
       values.push(current.revision);
       const result = await pool.query(
-        `UPDATE knowledge_entries SET ${assignments.join(', ')}, updated_at=clock_timestamp()
+        `UPDATE knowledge_entries SET ${assignments.join(', ')}, updated_at=${NEXT_REVISION}
          WHERE id=$1 AND updated_at=$${values.length}::timestamptz
          RETURNING ${publicColumns}`, values,
       );
@@ -130,7 +133,7 @@ export function createSupersede({ pool }) {
       throw error;
     }
     const result = await pool.query(
-      `UPDATE knowledge_entries SET status='superseded', superseded_by=$2, updated_at=clock_timestamp()
+      `UPDATE knowledge_entries SET status='superseded', superseded_by=$2, updated_at=${NEXT_REVISION}
        WHERE id=$1 RETURNING ${publicColumns}`, [id, supersededBy],
     );
     return result.rows[0];

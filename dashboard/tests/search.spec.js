@@ -5,7 +5,7 @@ import { buildSearchQuery } from '../../app/src/search.js';
 import { ensureSchema } from '../../app/src/schema.js';
 import { createChunkIndexer } from '../../app/src/chunk.js';
 import { createRetriever } from '../../app/src/retrieval.js';
-import { createKnowledgeUpdater, createVectorRepair, createSupersede } from '../../app/src/update.js';
+import { createKnowledgeUpdater, createVectorRepair, createSupersede, NEXT_REVISION } from '../../app/src/update.js';
 
 // Every test runs on the production schema (3-dimensional vectors instead of 1024).
 const ids = {};
@@ -165,7 +165,7 @@ test('updates preserve embeddings, repair missing vectors and retry concurrent t
       computations.push(text);
       if (conflict) {
         conflict = false;
-        await db.query("UPDATE knowledge_entries SET content='Concurrent context', source='External edit', updated_at=clock_timestamp() WHERE id=$1", [id('one')]);
+        await db.query(`UPDATE knowledge_entries SET content='Concurrent context', source='External edit', updated_at=${NEXT_REVISION} WHERE id=$1`, [id('one')]);
       }
       return text.includes('Concurrent context') ? [0, 1, 0] : [0, 0, 1];
     } });
@@ -196,11 +196,26 @@ test('updates preserve embeddings, repair missing vectors and retry concurrent t
     await expect(unavailable(id('one'), { title: 'Must not persist' })).rejects.toThrow('Model unavailable');
     expect((await update(id('one'), {})).title).toBe('New title');
     const crowded = createKnowledgeUpdater({ pool: db, embed: async () => {
-      await db.query('UPDATE knowledge_entries SET importance=7, updated_at=clock_timestamp() WHERE id=$1', [id('one')]);
+      await db.query(`UPDATE knowledge_entries SET importance=7, updated_at=${NEXT_REVISION} WHERE id=$1`, [id('one')]);
       return [1, 0, 0];
     } });
     await expect(crowded(id('one'), { title: 'Repeated conflicts' })).rejects.toMatchObject({ status: 409 });
     expect((await update(id('one'), {})).title).toBe('New title');
+  } finally { await db.close(); }
+});
+
+test('every write moves updated_at forward, even within the same millisecond', async () => {
+  const db = await database();
+  try {
+    // A revision ahead of the clock stands for two writes in one millisecond, or a clock that stepped back.
+    await insert(db, 'one', { title: 'Original', content: 'Text', embedding: '[1,0,0]' });
+    await insert(db, 'two', { title: 'Replacement', content: 'Text', embedding: '[1,0,0]' });
+    await db.query("UPDATE knowledge_entries SET updated_at='2999-01-01T00:00:00Z' WHERE id=$1", [id('one')]);
+    const update = createKnowledgeUpdater({ pool: db, embed: async () => [1, 0, 0] });
+    const edited = await update(id('one'), { importance: 8 });
+    expect(edited.updated_at.toISOString()).toBe('2999-01-01T00:00:00.001Z');
+    const superseded = await createSupersede({ pool: db })(id('one'), id('two'));
+    expect(superseded.updated_at.toISOString()).toBe('2999-01-01T00:00:00.002Z');
   } finally { await db.close(); }
 });
 
@@ -215,7 +230,7 @@ test('vector repair fills missing embeddings without editing records and yields 
     const embedded = [];
     const repair = createVectorRepair({ pool: db, embed: async (text) => {
       embedded.push(text);
-      if (text.endsWith('Edited while embedding')) await db.query("UPDATE knowledge_entries SET content='Changed', updated_at=clock_timestamp() WHERE id=$1", [id('b')]);
+      if (text.endsWith('Edited while embedding')) await db.query(`UPDATE knowledge_entries SET content='Changed', updated_at=${NEXT_REVISION} WHERE id=$1`, [id('b')]);
       return [0, 1, 0];
     } });
     expect(await repair({ limit: 2 })).toEqual({ repaired: 1, skipped: 1, remaining: 2 });

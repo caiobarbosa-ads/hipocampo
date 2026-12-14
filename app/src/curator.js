@@ -13,6 +13,7 @@ import https from "node:https";
 import { foldText } from "./chunk.js";
 import { LANGUAGES, MEMORY_LANGUAGE } from "./lang.js";
 import { msg, text } from "./messages.js";
+import { NEXT_REVISION } from "./update.js";
 
 const DAY = 86400000;
 // Results and problems are kept as { code, params } (see messages.js): each reader gets their language.
@@ -244,7 +245,7 @@ export function createCurator({
 
   async function deterministic(run) {
     const archived = await pool.query(
-      `UPDATE knowledge_entries SET status = 'archived', updated_at = clock_timestamp()
+      `UPDATE knowledge_entries SET status = 'archived', updated_at = ${NEXT_REVISION}
        WHERE type = 'episodio' AND status = 'active' AND expires_at < now() RETURNING id, title`,
     );
     for (const r of archived.rows) run.actions.push({ ...say("curator.archived_episode"), id: r.id, title: r.title });
