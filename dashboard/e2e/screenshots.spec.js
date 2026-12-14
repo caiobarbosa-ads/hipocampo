@@ -35,10 +35,13 @@ for (const [lang, { code = lang, label, query, expected }] of Object.entries(LAN
     await expect(first).toContainText(expected);
     await desk.page.waitForLoadState("networkidle");
     await shot(desk.page, "search");
-    await first.click();
+    await first.locator(".lib-item").click();
+    await expect(desk.page.locator("#reader h2")).toContainText(expected);
     await desk.page.waitForLoadState("networkidle");
     await shot(desk.page, "memory");
     await desk.page.goto("/#/saude");
+    // networkidle comes before the health page has drawn what it read.
+    await expect(desk.page.locator("#health .reader-empty")).toHaveCount(0, { timeout: 30000 });
     await desk.page.waitForLoadState("networkidle");
     await shot(desk.page, "health");
     await desk.context.close();
