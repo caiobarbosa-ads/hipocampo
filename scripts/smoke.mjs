@@ -1,0 +1,94 @@
+// End-to-end check of a running installation: health, write, search, dashboard login and a
+// backup export and restore. It writes test memories in the project "smoke-test" and the
+// restore REPLACES THE WHOLE DATABASE, so run it only on a fresh or throwaway installation.
+// Usage: node scripts/smoke.mjs --yes-replace-database [--app=http://127.0.0.1:3001] [--dashboard=http://127.0.0.1:3002]
+// Reads MCP_API_KEY and DASHBOARD_PASSWORD from .env and never prints them.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) || fallback;
+if (!process.argv.includes("--yes-replace-database")) {
+  console.error("This check restores a backup, which replaces the whole database. Run it only on a throwaway installation, with --yes-replace-database.");
+  process.exit(2);
+}
+const APP = arg("app", "http://127.0.0.1:3001");
+const DASH = arg("dashboard", "http://127.0.0.1:3002");
+const env = Object.fromEntries(readFileSync(fileURLToPath(new URL("../.env", import.meta.url)), "utf8")
+  .split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+const KEY = { Authorization: `Bearer ${env.MCP_API_KEY}`, "Content-Type": "application/json" };
+
+const step = (name) => console.log(`\n== ${name}`);
+function check(ok, message) {
+  if (!ok) { console.error(`FAILED: ${message}`); process.exit(1); }
+  console.log(`ok: ${message}`);
+}
+async function json(url, options = {}) {
+  const r = await fetch(url, { ...options, signal: AbortSignal.timeout(options.timeout || 120000) });
+  const text = await r.text();
+  let body; try { body = JSON.parse(text); } catch { body = text; }
+  return { status: r.status, body, headers: r.headers };
+}
+const post = (url, body, headers = KEY, timeout) => json(url, { method: "POST", headers, body: JSON.stringify(body), timeout });
+
+step("Health");
+const appHealth = await json(`${APP}/health`);
+check(appHealth.status === 200 && appHealth.body.ok === true, "app /health answers ok");
+check(!("lastError" in appHealth.body) && !("config" in appHealth.body), "app /health without the key shows no details");
+const appDetails = await json(`${APP}/health`, { headers: KEY });
+check(Object.keys(appDetails.body).length > Object.keys(appHealth.body).length, "app /health with the key shows the details");
+const dashHealth = await json(`${DASH}/health`);
+check(dashHealth.status === 200 && dashHealth.body.ok === true && !("knowledgeServer" in dashHealth.body), "dashboard /health answers ok, without internal addresses");
+
+step("API key");
+check((await json(`${APP}/api/knowledge/00000000`)).status === 401, "the API refuses requests without the key");
+
+step("Write");
+const stamp = new Date().toISOString().slice(0, 10).split("-").reverse().join("/");
+const kept = await post(`${APP}/api/knowledge`, {
+  project: "smoke-test", type: "fato", title: "Smoke test: the lighthouse keeper paints the door green",
+  content: `Fictional memory written by scripts/smoke.mjs on ${stamp}: the lighthouse keeper of the test island paints the lighthouse door green every spring, using exactly three coats of paint.`,
+  summary: "Fictional fact used by the smoke test.", tags: ["smoke-test"],
+});
+check([200, 201].includes(kept.status) && kept.body.id, `memory written (${kept.body.action || kept.status})`);
+if (!kept.body.id) console.error(JSON.stringify(kept.body).slice(0, 500));
+
+step("Search (the first one downloads and loads BGE-M3, which can take several minutes)");
+let found = false;
+for (const started = Date.now(); !found && Date.now() - started < 20 * 60000;) {
+  const r = await post(`${APP}/api/search`, { query: "what colour is the lighthouse door", project: "smoke-test" }, KEY, 15 * 60000).catch((e) => ({ status: 0, body: String(e) }));
+  found = r.status === 200 && r.body.results?.some((x) => String(kept.body.id).startsWith(x.id) || x.id === kept.body.id);
+  if (!found) { console.log(`  not yet (${r.status}), trying again in 15 s`); await new Promise((res) => setTimeout(res, 15000)); }
+}
+check(found, "search finds the memory");
+
+step("Dashboard");
+const origin = { Origin: DASH, "Content-Type": "application/json" };
+check((await post(`${DASH}/dashboard/login`, { key: "wrong" }, origin)).status === 401, "wrong password refused");
+const login = await post(`${DASH}/dashboard/login`, { key: env.DASHBOARD_PASSWORD }, origin);
+check(login.status === 200, "dashboard login");
+const cookie = String(login.headers.get("set-cookie") || "").split(";")[0];
+const session = { ...origin, Cookie: cookie };
+const overview = await json(`${DASH}/dashboard/api/overview`, { headers: session });
+check(overview.status === 200 && overview.body.total >= 1, `overview lists ${overview.body.total} memories`);
+const system = await json(`${DASH}/dashboard/api/system`, { headers: session });
+check(system.body.ok === true && system.body.app && "modelReady" in system.body.app, "Health screen reads the app details");
+const foreign = await json(`${DASH}/dashboard/api/backup/export`, { method: "POST", headers: { ...session, Origin: "https://attacker.example" } });
+check(foreign.status === 403, "a write from another site is refused");
+
+step("Backup export and restore");
+const dump = await fetch(`${DASH}/dashboard/api/backup/export`, { method: "POST", headers: session, signal: AbortSignal.timeout(600000) });
+const bytes = Buffer.from(await dump.arrayBuffer());
+check(dump.status === 200 && bytes.subarray(0, 5).toString() === "PGDMP", `backup exported (${bytes.length} bytes)`);
+const later = await post(`${APP}/api/knowledge`, {
+  project: "smoke-test", type: "fato", title: "Smoke test: a memory written after the backup",
+  content: `Fictional memory written by scripts/smoke.mjs on ${stamp} after the backup was exported; the restore must remove it again.`,
+});
+check(later.body.id, "memory written after the backup");
+const validated = await json(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": "smoke.dump" }, body: bytes, timeout: 600000 });
+check(validated.status === 200 && validated.body.token, `backup validated (${validated.body.summary?.entries} memories in the file)`);
+const restored = await post(`${DASH}/dashboard/api/backup/restore`, { token: validated.body.token, confirm: "RESTAURAR" }, session, 600000);
+check(restored.status === 200 && restored.body.ok, `backup restored in ${restored.body.seconds} s`);
+check((await json(`${APP}/api/knowledge/${kept.body.id}`, { headers: KEY })).status === 200, "the memory from before the backup is back");
+check((await json(`${APP}/api/knowledge/${later.body.id}`, { headers: KEY })).status === 404, "the memory written after the backup is gone");
+
+console.log("\nSMOKE TEST PASSED");

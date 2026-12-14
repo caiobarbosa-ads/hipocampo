@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests (Node, Playwright, compose files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: dashboard
+      - run: npx playwright install --with-deps chromium firefox
+        working-directory: dashboard
+      - run: node scripts/verificar.mjs
+
+  install:
+    name: Install with Docker and test end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Create .env (fresh secrets, never printed)
+        run: |
+          node scripts/configure.mjs --language=en
+          for k in POSTGRES_PASSWORD MCP_API_KEY DASHBOARD_PASSWORD; do
+            echo "::add-mask::$(grep "^$k=" .env | cut -d= -f2-)"
+          done
+          grep -q '^TZ=.\+' .env
+
+      - name: Build and start
+        run: docker compose -f compose.local.yaml up -d --build --wait --wait-timeout 300
+
+      - name: Containers run as an unprivileged user
+        run: |
+          for s in app dashboard; do
+            uid=$(docker compose -f compose.local.yaml exec -T "$s" id -u)
+            echo "$s runs as uid $uid"
+            [ "$uid" != "0" ]
+          done
+
+      - name: Backup tools match the server and restrict psql meta-commands
+        run: |
+          docker compose -f compose.local.yaml exec -T dashboard pg_restore --version
+          docker compose -f compose.local.yaml exec -T dashboard sh -c 'pg_restore --version | awk "{split(\$3,v,\".\"); exit !(v[1]>17 || (v[1]==17 && v[2]>=6))}"'
+
+      - name: End-to-end smoke test
+        run: node scripts/smoke.mjs --yes-replace-database
+
+      - name: The model cache survives as the unprivileged user
+        run: docker compose -f compose.local.yaml exec -T app sh -c 'test -w /data/models && ls /data/models | head'
+
+      - name: HTTPS profile and Caddyfile are valid
+        run: |
+          cp .env /tmp/prod.env
+          printf 'APP_DOMAIN=mcp.example.com\nDASHBOARD_DOMAIN=panel.example.com\n' >> /tmp/prod.env
+          docker compose -f compose.prod.yaml --env-file /tmp/prod.env --profile https config -q
+          docker run --rm -e APP_DOMAIN=mcp.example.com -e DASHBOARD_DOMAIN=panel.example.com \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Logs
+        if: failure()
+        run: docker compose -f compose.local.yaml logs --tail 200
+
+      - name: Stop (throwaway runner, volumes go with it)
+        if: always()
+        run: docker compose -f compose.local.yaml down

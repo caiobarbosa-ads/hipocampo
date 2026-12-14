@@ -1,0 +1,72 @@
+name: hipocampo-local
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: knowledge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d knowledge"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      additional_contexts:
+        integrations: ./integrations
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      PORT: "3000"
+      DATABASE_URL: ${DATABASE_URL:?}
+      MCP_API_KEY: ${MCP_API_KEY:?}
+      EMBEDDING_MODEL: Xenova/bge-m3
+      EMBEDDING_DTYPE: q8
+      TRANSFORMERS_CACHE: /data/models
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Language memories are written and curated in: pt, es or en.
+      MEMORY_LANGUAGE: ${MEMORY_LANGUAGE:-pt}
+      # Time zone of the nightly curator (IANA name, such as America/Mexico_City).
+      TZ: ${TZ:-UTC}
+      # Old project names folded into the current one ("old=new,other=new").
+      PROJECT_ALIASES: ${PROJECT_ALIASES:-}
+      FAST_BUDGET_MS: ${FAST_BUDGET_MS:-10000}
+    volumes:
+      - models-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3002:3000"
+    environment:
+      PORT: "3000"
+      DATABASE_URL: ${DATABASE_URL:?}
+      KNOWLEDGE_SERVER_URL: http://app:3000
+      MCP_API_KEY: ${MCP_API_KEY:?}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:?}
+      # Time zone of the daily activity and of backup file names.
+      TZ: ${TZ:-UTC}
+      KNOWLEDGE_PUBLIC_URL: ${KNOWLEDGE_PUBLIC_URL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  models-data:

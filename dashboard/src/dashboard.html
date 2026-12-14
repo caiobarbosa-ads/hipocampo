@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Hipocampo</title>
+    <link rel="icon" href="/assets/icon/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+
+    <!-- Boot: one line of state while the session is checked. -->
+    <div id="boot" class="boot" role="status" aria-live="polite">
+      <div class="boot-core" id="bootCore"></div>
+      <p id="bootText">Verificando seu acesso…</p>
+      <button id="bootRetry" class="as-btn as-btn-primary as-btn-md" type="button" data-t hidden>Tentar novamente</button>
+    </div>
+
+    <!-- Login -->
+    <main id="login" class="login" hidden>
+      <form id="loginForm" class="login-card" novalidate>
+        <span class="login-mark" aria-hidden="true"></span>
+        <h1 class="login-title">Hipocampo.</h1>
+        <p class="login-lead" data-t>A memória que Claude, Codex e os outros agentes compartilham.</p>
+        <div class="as-field">
+          <label class="as-field-label" for="loginKey" data-t>Senha do painel</label>
+          <div class="as-input-wrap"><input class="as-input" id="loginKey" type="password" autocomplete="current-password" aria-describedby="loginError" required /></div>
+          <div class="as-field-hint login-error" id="loginError" role="alert" hidden></div>
+        </div>
+        <button id="loginBtn" class="as-btn as-btn-primary as-btn-md" type="submit" data-t>Entrar</button>
+        <p class="login-foot" id="loginFoot">Definida em <code>DASHBOARD_PASSWORD</code> no servidor.</p>
+        <nav class="langs" data-langs aria-label="Idioma"></nav>
+      </form>
+    </main>
+
+    <!-- App -->
+    <div id="app" class="shell" hidden>
+      <a class="skip" href="#main" data-t>Pular para o conteúdo</a>
+      <header class="topbar">
+        <div class="topbar-in">
+          <button class="as-btn as-btn-ghost as-btn-sm as-iconbtn menu-btn" id="menuBtn" type="button" aria-label="Abrir navegação" data-t-attrs="aria-label" aria-expanded="false" aria-controls="rail"><span class="ico" data-icon="menu"></span></button>
+          <a class="brand" href="#/memorias">Hipocampo</a>
+          <nav class="rail" id="rail" aria-label="Seções" data-t-attrs="aria-label">
+            <div class="rail-nav">
+              <a href="#/memorias" data-route="memorias"><span data-t>Memórias</span><span class="n" id="navCount"></span></a>
+              <a href="#/saude" data-route="saude"><span data-t>Saúde</span><span class="n" id="navHealth"></span></a>
+              <a href="#/backup" data-route="backup"><span data-t>Backup</span></a>
+              <a href="#/instalacao" data-route="instalacao"><span data-t>Instalação</span></a>
+            </div>
+          </nav>
+          <div class="top-actions">
+            <button class="as-btn as-btn-ghost as-btn-sm as-iconbtn top-search" id="openPalette" type="button" aria-label="Ir para… (Ctrl K)" title="Ir para… (Ctrl K)" data-t-attrs="aria-label title"><span class="ico" data-icon="search"></span></button>
+            <button class="as-btn as-btn-primary as-btn-sm" id="newMemory" type="button" aria-label="Nova memória" data-t-attrs="aria-label"><span class="as-btn-label" data-t>Nova memória</span></button>
+          </div>
+        </div>
+      </header>
+
+      <div class="main-col">
+        <header class="page-head">
+          <div class="page-head-text">
+            <p class="page-label" id="pageLabel">Biblioteca</p>
+            <h1 class="top-title" id="pageTitle">Memórias</h1>
+            <p class="top-meta" id="pageMeta"></p>
+          </div>
+          <div class="page-actions" id="pageActions"></div>
+        </header>
+        <main id="main" class="page" tabindex="-1"></main>
+        <footer class="page-foot">
+          <span data-t>Hipocampo · memória compartilhada</span>
+          <nav class="langs" data-langs aria-label="Idioma"></nav>
+          <span class="page-foot-side"><span class="rail-status" id="railStatus"></span><button class="as-btn as-btn-ghost as-btn-sm top-logout" id="logout" type="button" data-logout data-t>Sair</button></span>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Editor drawer -->
+    <div class="drawer-back" id="drawerBack" hidden>
+      <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+        <header class="drawer-head">
+          <h2 class="as-panel-title" id="drawerTitle" data-t>Nova memória</h2>
+          <span class="as-panel-meta" id="drawerState"></span>
+          <button class="as-btn as-btn-ghost as-btn-sm as-iconbtn" id="drawerClose" type="button" aria-label="Fechar editor" data-t-attrs="aria-label"><span class="ico" data-icon="close"></span></button>
+        </header>
+        <form class="drawer-body" id="editor" novalidate></form>
+        <footer class="drawer-foot">
+          <button class="as-btn as-btn-danger as-btn-sm" id="editorDelete" type="button" data-t hidden>Excluir</button>
+          <span class="drawer-error" id="editorError" role="alert"></span>
+          <button class="as-btn as-btn-secondary as-btn-md" id="editorCancel" type="button" data-t>Cancelar</button>
+          <button class="as-btn as-btn-primary as-btn-md" id="editorSave" type="button">Salvar <kbd>Ctrl S</kbd></button>
+        </footer>
+      </aside>
+    </div>
+
+    <!-- Command palette -->
+    <div class="palette-back" id="paletteBack" hidden>
+      <div class="palette" role="dialog" aria-modal="true" aria-label="Ir para" data-t-attrs="aria-label">
+        <div class="as-input-wrap palette-input"><span class="ico" data-icon="search"></span><input class="as-input" id="paletteInput" placeholder="Tela, ação ou título de memória…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="paletteList" /></div>
+        <ul class="palette-list" id="paletteList" role="listbox" aria-label="Resultados" data-t-attrs="aria-label"></ul>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

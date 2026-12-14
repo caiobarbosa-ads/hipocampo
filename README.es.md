@@ -1,0 +1,68 @@
+# Hipocampo
+
+[Português](README.md) · **Español** · [English](README.en.md)
+
+Memoria de largo plazo para agentes de IA. Claude Code, Codex y Antigravity guardan y consultan la misma memoria por MCP, y así continúan un trabajo entre sesiones y entre agentes. Funciona en tu computadora o en tu servidor, y las memorias se quedan solo contigo.
+
+## Qué incluye
+
+- **Servidor MCP y API** (`app/`): guarda las memorias en PostgreSQL con pgvector y busca por significado y por texto a la vez. Los vectores se calculan en la propia computadora (modelo BGE-M3), sin enviar nada afuera.
+- **Panel web** (`dashboard/`): pantallas Memorias, Salud, Backup e Instalación, en portugués, español e inglés.
+- **Integración con los agentes** (`integrations/claude-code/`): hooks que traen las memorias adecuadas a la conversación y reglas que enseñan al agente a escribir bien.
+- **Curador automático**: cada madrugada archiva lo que venció y ordena memorias grandes o mal escritas, sin borrar nunca nada.
+
+Cada instalación empieza vacía y genera sus propias contraseñas. Este repositorio no trae memorias, base de datos ni credenciales de nadie.
+
+## Instalar en tu computadora
+
+Requisitos: Docker con Docker Compose v2, Node.js 22 o superior y unos 10 GB de disco libres.
+
+```sh
+node scripts/configure.mjs
+docker compose -f compose.local.yaml up -d --build
+```
+
+`configure.mjs` crea el `.env` con contraseñas aleatorias (nunca sobrescribe uno existente). Usa el idioma y la zona horaria de tu computadora; para elegir otro idioma, ejecuta `node scripts/configure.mjs --language=es` (o `en`, o `pt`).
+
+Después abre http://localhost:3002 y entra con el `DASHBOARD_PASSWORD` del `.env`. La API y el MCP están en http://localhost:3001. En la primera escritura o búsqueda se descarga el modelo BGE-M3 (unos 600 MB), así que la primera respuesta puede tardar algunos minutos.
+
+Si prefieres, abre esta carpeta en Claude Code o en Codex y pide: "Lee README.es.md y AGENTS.md y ayúdame a instalar este proyecto localmente." Detalles, direcciones y problemas comunes: [docs/instalacao.es.md](docs/instalacao.es.md).
+
+## Conectar tus agentes
+
+En la pestaña **Instalación** del panel, copia el pedido y pégalo en Claude Code, Codex o Antigravity. El agente conecta el MCP, instala los hooks y añade las reglas de la memoria, sin mostrar la clave en la conversación. También se puede hacer a mano: `node integrations/claude-code/install.mjs --setup`. Cómo funciona cada hook: [docs/instalacao.es.md](docs/instalacao.es.md#conectar-un-asistente-por-mcp).
+
+## Idioma y zona horaria
+
+- `MEMORY_LANGUAGE` (`pt`, `es` o `en`): idioma en que se escriben y curan las memorias y de las reglas que reciben los agentes. Cambiarlo después no traduce las memorias antiguas.
+- El idioma del panel es otra elección: sigue al navegador y se cambia en el pie de página.
+- `TZ` (nombre IANA, como `America/Mexico_City`): hora del curador, días de la actividad y nombre de los archivos de copia de seguridad. `configure.mjs` guarda la zona de tu computadora; sin la variable, vale UTC.
+
+## Claude Haiku (opcional)
+
+Sin ninguna clave, todo funciona con modelos locales: la búsqueda se reordena con bge-reranker-v2-m3 y el curador hace solo el mantenimiento que no depende de un modelo.
+
+Con tu propia clave de Anthropic en `ANTHROPIC_API_KEY` del `.env`, Claude Haiku reordena las búsquedas, escribe el contexto y las palabras clave de cada memoria, reescribe búsquedas débiles y divide memorias grandes en el curador. La búsqueda es más precisa, pero:
+
+- las llamadas se cobran en tu cuenta de Anthropic (los valores por defecto priorizan la calidad; para gastar menos, mira [app/README.md](app/README.md#claude-haiku-opcional), en portugués);
+- el texto de las memorias consultadas o curadas pasa por la API de Anthropic. Los vectores siguen siendo locales.
+
+## Copia de seguridad
+
+La copia es manual, en la pantalla **Backup** del panel: **Exportar backup** descarga un archivo `.dump` con toda la base de datos. Guárdalo fuera de la computadora o del servidor; la pantalla Salud avisa cuando no hay una copia reciente.
+
+Para restaurar, elige el archivo en **Restaurar backup**, revisa el resumen y confirma. Se reemplaza el 100% de los datos en una sola transacción: si falla, nada cambia. Exporta la copia actual antes de restaurar una antigua.
+
+Copia automática con cron y restauración por línea de comandos: [docs/producao.es.md](docs/producao.es.md#copia-de-seguridad).
+
+## Usarlo en un servidor
+
+Para acceder a la misma memoria desde varias computadoras, instálalo en un servidor Linux con HTTPS: [docs/producao.es.md](docs/producao.es.md).
+
+## Desarrollo
+
+Pruebas: `npm ci` y `npm test` en `app/`; `npm ci`, `npx playwright install chromium firefox` y `npm test` en `dashboard/`. Antes de enviar un cambio, ejecuta `node scripts/verificar.mjs` y envíalo solo con `PORTÃO ABERTO`. Detalles técnicos (en portugués): [app/README.md](app/README.md) y [dashboard/README.md](dashboard/README.md).
+
+## Licencia
+
+[MIT](LICENSE). Fuentes Inter Tight e IBM Plex Mono (OFL) e íconos Lucide (ISC): [dashboard/src/assets/ATTRIBUTION.md](dashboard/src/assets/ATTRIBUTION.md).

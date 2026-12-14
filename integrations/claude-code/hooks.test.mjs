@@ -1,0 +1,155 @@
+// node --test integrations/claude-code/hooks.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { sessionWork, pick, render, fold, readInput } from "./knowledge-lib.mjs";
+import { withHooks, withAgyHooks, withCodexMcp, withAgyMcp, withRules, withTokenExport, serverUrl, HOOKS } from "./install.mjs";
+
+const use = (name, input) => JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name, input }] } });
+
+test("the stop hook sees changes and a saved state in the transcript", () => {
+  assert.deepEqual(sessionWork([use("Read", { file_path: "a" })]), { changed: false, saved: false });
+  assert.deepEqual(sessionWork([use("Edit", {}), "linha quebrada {"]), { changed: true, saved: false });
+  assert.deepEqual(sessionWork([use("Bash", { command: "git commit -m x" })]), { changed: true, saved: false });
+  assert.deepEqual(sessionWork([use("Bash", { command: "git status" })]), { changed: false, saved: false });
+  assert.deepEqual(sessionWork([use("Write", {}), use("mcp__knowledge__knowledge_state", { project: "p", content: "onde parou" })]), { changed: true, saved: true });
+  // Reading the state is not saving it.
+  assert.equal(sessionWork([use("mcp__knowledge__knowledge_state", { project: "p" })]).saved, false);
+});
+
+test("the prompt hook shows only clear matches not shown yet, marking other projects", () => {
+  const results = [
+    { id: "aaaaaaaa", score: 0.9, project: "meu", type: "regra", title: "A", passage: "x" },
+    { id: "bbbbbbbb", score: 0.85, project: "outro", other_project: true, type: "fato", title: "B", passage: "y" },
+    { id: "cccccccc", score: 0.3, project: "meu", type: "fato", title: "C" },
+  ];
+  assert.deepEqual(pick(results, ["aaaaaaaa"]).map((r) => r.id), ["bbbbbbbb"]);
+  assert.deepEqual(pick(null, []), []);
+  const text = render("meu", pick(results, []));
+  assert.match(text, /aaaaaaaa · meu · A/);
+  assert.match(text, /bbbbbbbb · de outro projeto: outro · B/);
+  assert.doesNotMatch(text, /cccccccc/);
+});
+
+test("the installer registers each hook once and keeps everything else", () => {
+  const before = {
+    model: "opus",
+    hooks: {
+      SessionStart: [
+        { hooks: [{ type: "command", command: "node", args: ["C:/old/knowledge-session-start.mjs"], timeout: 10 }] },
+        { hooks: [{ type: "command", command: "outro" }] },
+      ],
+    },
+  };
+  const once = withHooks(before, "C:\\Users\\x\\.claude\\hooks");
+  const twice = withHooks(once, "C:\\Users\\x\\.claude\\hooks");
+  assert.deepEqual(twice, once);
+  assert.equal(once.model, "opus");
+  assert.equal(once.hooks.SessionStart.length, 2);
+  assert.equal(once.hooks.SessionStart[0].hooks[0].command, "outro");
+  assert.equal(once.hooks.SessionStart[1].hooks[0].command, 'node "C:/Users/x/.claude/hooks/knowledge-session-start.mjs"');
+  const codex = withHooks({}, "C:/c/hooks", "codex", "https://rag");
+  assert.equal(codex.hooks.Stop[0].hooks[0].command, 'node "C:/c/hooks/knowledge-stop.mjs" --client=codex --url=https://rag');
+  for (const { event } of HOOKS) assert.ok(once.hooks[event].length >= 1, event);
+});
+
+test("the hook names the project the way the server stores it", () => {
+  assert.equal(fold("  Z9 Gestão_de  Projetos "), "z9-gestao-de-projetos");
+  assert.equal(fold("knowledge-rag"), "knowledge-rag");
+});
+
+test("the prompt hook never shows another project's state", () => {
+  assert.deepEqual(pick([{ id: "dddddddd", score: 0.9, project: "outro", other_project: true, type: "estado" }], []), []);
+});
+
+test("another project's memory interrupts only when it clearly answers", () => {
+  const other = (id, score) => ({ id, score, project: "outro", other_project: true, type: "fato" });
+  assert.deepEqual(pick([other("eeeeeeee", 0.7), other("ffffffff", 0.8), { id: "gggggggg", score: 0.6, type: "fato" }], []).map((r) => r.id), ["ffffffff", "gggggggg"]);
+});
+
+test("Codex and Antigravity transcripts are read too", () => {
+  const codex = (name, input) => JSON.stringify({ type: "response_item", payload: { type: "custom_tool_call", name, input } });
+  assert.deepEqual(sessionWork([codex("exec", 'text(await tools.apply_patch("*** Begin Patch"))')]), { changed: true, saved: false });
+  assert.equal(sessionWork([codex("exec", 'tools.exec_command({cmd:"git status"})')]).changed, false);
+  assert.equal(sessionWork([codex("exec", 'tools.mcp__knowledge__knowledge_state({project:"p", content:"onde parou"})')]).saved, true);
+  assert.equal(sessionWork([codex("exec", 'tools.mcp__knowledge__knowledge_state({project:"p"})')]).saved, false);
+  const agy = (name, args) => JSON.stringify({ type: "PLANNER_RESPONSE", tool_calls: [{ name, args }] });
+  assert.equal(sessionWork([agy("edit_file", { Path: "a" })]).changed, true);
+  assert.equal(sessionWork([agy("run_command", { CommandLine: '"git push vps main"' })]).changed, true);
+  assert.equal(sessionWork([agy("call_mcp_tool", { Arguments: '{"content":"x","project":"p"}', ServerName: '"knowledge"', ToolName: '"knowledge_state"' })]).saved, true);
+  assert.equal(sessionWork([agy("call_mcp_tool", { Arguments: '{"project":"p"}', ToolName: '"knowledge_state"' })]).saved, false);
+});
+
+test("Antigravity input and hooks file", () => {
+  const input = readInput(JSON.stringify({ conversationId: "c1", workspacePaths: ["C:/r"], lastUserInput: "oi", transcriptPath: "t", hookEventName: "Stop", continuationActive: true }));
+  assert.deepEqual(input, { session_id: "c1", cwd: "C:/r", prompt: "oi", transcript_path: "t", hook_event_name: "Stop", stop_hook_active: true });
+  const config = withAgyHooks({ outro: { Stop: [] } }, "C:/g/hooks", "https://rag");
+  assert.deepEqual(Object.keys(config.knowledge), ["SessionStart", "PreInvocation", "Stop"]);
+  assert.ok(config.outro);
+  assert.match(config.knowledge.PreInvocation[0].command, /knowledge-prompt\.mjs" --client=antigravity --url=https:\/\/rag$/);
+});
+
+test("setup: key export line replaced once, server address checked", () => {
+  const rc = "alias ll='ls -l'\nexport KNOWLEDGE_MCP_TOKEN=velha\n";
+  const once = withTokenExport(rc, "nova");
+  assert.equal(once, "alias ll='ls -l'\nexport KNOWLEDGE_MCP_TOKEN='nova'\n");
+  assert.equal(withTokenExport(once, "nova"), once);
+  assert.equal(withTokenExport("", "a'b"), "export KNOWLEDGE_MCP_TOKEN='a'\\''b'\n");
+  assert.equal(serverUrl(" https://memoria.exemplo.com/ "), "https://memoria.exemplo.com");
+  assert.equal(serverUrl("http://localhost:3001"), "http://localhost:3001");
+  assert.equal(serverUrl("memoria.exemplo.com"), "");
+  assert.equal(serverUrl("ftp://x"), "");
+});
+
+test("setup connects the MCP once in Codex and Antigravity and adds the rules once", () => {
+  const toml = 'model = "x"\n\n[mcp_servers.knowledge]\ncommand = "mcp-remote"\nargs = ["a", "--header", "b"]\n\n[mcp_servers.knowledge.env]\nA = "1"\n\n[mcp_servers.other]\nurl = "o"\n';
+  const out = withCodexMcp(toml, "https://r");
+  assert.equal(out.match(/\[mcp_servers\.knowledge/g).length, 1);
+  assert.match(out, /model = "x"/);
+  assert.match(out, /\[mcp_servers\.other\]\nurl = "o"/);
+  assert.match(out, /url = "https:\/\/r\/mcp"\nbearer_token_env_var = "KNOWLEDGE_MCP_TOKEN"/);
+  assert.equal(withCodexMcp(out, "https://r"), out);
+  assert.equal(withCodexMcp("", "https://r").startsWith("[mcp_servers.knowledge]"), true);
+
+  const agy = withAgyMcp({ mcpServers: { other: {} } }, "https://r", "T", true);
+  assert.deepEqual(Object.keys(agy.mcpServers), ["other", "knowledge"]);
+  assert.equal(agy.mcpServers.knowledge.command, "npx.cmd");
+  assert.deepEqual(agy.mcpServers.knowledge.args.slice(2), ["https://r/mcp", "--header", "Authorization: Bearer T"]);
+
+  const rules = "## Memória: MCP `knowledge`\nregra";
+  const once = withRules("# Minhas regras\n", rules);
+  assert.equal(once, `# Minhas regras\n\n${rules}\n`);
+  assert.equal(withRules(once, rules), once);
+  assert.equal(withRules("", rules), `${rules}\n`);
+});
+
+test("setup downloads into a temporary folder and never overwrites the installer's own files", async () => {
+  const { createServer } = await import("node:http");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const own = fs.readFileSync(path.join(here, "regras-knowledge.md"), "utf8");
+  const served = "## Shared persistent memory: MCP `knowledge`\nEnglish rules from the server.";
+  const server = createServer((req, res) => {
+    const name = req.url.replace("/api/install/", "");
+    if (req.headers.authorization !== "Bearer T" || !req.url.startsWith("/api/install/")) return res.writeHead(404).end();
+    res.end(name === "regras-knowledge.md" ? served : fs.readFileSync(path.join(here, name), "utf8"));
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), "hipocampo-test-codex-"));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}`;
+    await promisify(execFile)(process.execPath, [path.join(here, "install.mjs"), "codex", "--setup", `--url=${url}`], {
+      env: { ...process.env, KNOWLEDGE_MCP_TOKEN: "T", CODEX_HOME: codexHome },
+    });
+    assert.match(fs.readFileSync(path.join(codexHome, "AGENTS.md"), "utf8"), /English rules from the server/);
+    assert.ok(fs.existsSync(path.join(codexHome, "hooks", "knowledge-prompt.mjs")));
+    assert.equal(fs.readFileSync(path.join(here, "regras-knowledge.md"), "utf8"), own);
+  } finally {
+    server.close();
+    fs.rmSync(codexHome, { recursive: true, force: true });
+  }
+});
