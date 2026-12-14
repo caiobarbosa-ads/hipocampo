@@ -37,16 +37,22 @@ jobs:
         with:
           node-version: 22
 
+      # The two install commands run exactly as the README shows them.
       - name: Create .env (fresh secrets, never printed)
         run: |
-          node scripts/configure.mjs --language=en
+          node scripts/configure.mjs
           for k in POSTGRES_PASSWORD HIPOCAMPO_DB_PASSWORD MCP_API_KEY DASHBOARD_PASSWORD; do
             echo "::add-mask::$(grep "^$k=" .env | cut -d= -f2-)"
           done
           grep -q '^TZ=.\+' .env
+          before=$(sha256sum .env)
+          node scripts/configure.mjs --language=es
+          [ "$(sha256sum .env)" = "$before" ] && echo "configure.mjs keeps an existing .env"
 
       - name: Build and start
-        run: docker compose -f compose.local.yaml up -d --build --wait --wait-timeout 300
+        run: |
+          docker compose -f compose.local.yaml up -d --build
+          docker compose -f compose.local.yaml up -d --wait --wait-timeout 300
 
       - name: Containers run as an unprivileged user
         run: |
@@ -73,6 +79,12 @@ jobs:
           [ "$($pg -c 'SELECT count(*) > 0 FROM knowledge_entries')" = "t" ]
           if $pg -c "COPY (SELECT 1) TO PROGRAM 'true'" 2>/tmp/copy.err; then exit 1; fi
           grep -q 'permission denied\|must be superuser\|pg_execute_server_program' /tmp/copy.err
+
+      # The README asks for about 10 GB free: images, database and the downloaded models.
+      - name: Disk used by the installation
+        run: |
+          docker system df
+          docker compose -f compose.local.yaml exec -T app du -sh /data/models
 
       - name: The model cache survives as the unprivileged user
         run: docker compose -f compose.local.yaml exec -T app sh -c 'test -w /data/models && ls /data/models | head'
