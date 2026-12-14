@@ -190,8 +190,8 @@ export function createBackup({ pool, databaseUrl, log = console }) {
     try {
       const out = fs.createWriteStream(file, { mode: 0o600 });
       const done = new Promise((resolve, reject) => { out.on("finish", resolve); out.on("error", reject); });
-      await runTool("pg_dump", ["-Fc"], databaseUrl, { stdout: (s) => s.pipe(out) });
-      await done;
+      // Awaited together: a full disk rejects `done` while pg_dump still runs.
+      await Promise.all([runTool("pg_dump", ["-Fc"], databaseUrl, { stdout: (s) => s.pipe(out) }), done]);
       await listArchive(file);
       const { size } = await fs.promises.stat(file);
       const name = backupFileName();
@@ -256,6 +256,7 @@ export function createBackup({ pool, databaseUrl, log = console }) {
     uploads.delete(token);
     const started = Date.now();
     const listFile = `${u.file}.list`;
+    let dump;
     try {
       await fs.promises.writeFile(listFile, restoreList(await listArchive(u.file)), { mode: 0o600 });
       // One transaction: the old schema is dropped and the dump loaded, or nothing changes.
@@ -264,7 +265,7 @@ export function createBackup({ pool, databaseUrl, log = console }) {
         stdin: (sink) => {
           sink.on("error", () => {});
           sink.write(`SET lock_timeout = '60s';\n${CLEAR_DATABASE}\n`);
-          const dump = spawn("pg_restore", ["--no-owner", "--no-privileges", "--use-list", listFile, "--file", "-", u.file], { stdio: ["ignore", "pipe", "pipe"] });
+          dump = spawn("pg_restore", ["--no-owner", "--no-privileges", "--use-list", listFile, "--file", "-", u.file], { stdio: ["ignore", "pipe", "pipe"] });
           let err = "";
           dump.stderr.on("data", (d) => { err += d; });
           dump.stdout.pipe(sink, { end: false });
@@ -283,6 +284,8 @@ export function createBackup({ pool, databaseUrl, log = console }) {
       log.error?.("Restauração falhou (nada foi alterado):", e.message);
       res.status(500).json({ error: `A restauração falhou e nada foi alterado: ${e.message}` });
     } finally {
+      // When psql stops early, nobody reads pg_restore's output any more and it would hang forever.
+      dump?.kill();
       busy = "";
       for (const f of [u.file, listFile]) fs.promises.rm(f, { force: true }).catch((e) => log.error?.("Could not delete a temporary backup file:", e.message));
     }
