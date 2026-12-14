@@ -1,6 +1,6 @@
 # Instalación local, MCP y mantenimiento
 
-[Português](instalacao.md) · **Español** · [English](instalacao.en.md)
+[English](instalacao.en.md) · [Português](instalacao.md) · **Español**
 
 Detalles que el [README](../README.es.md) resume. La instalación local usa `compose.local.yaml` (proyecto `hipocampo-local`).
 
