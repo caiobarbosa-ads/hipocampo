@@ -199,7 +199,7 @@ const supersede = createSupersede({ pool });
 const updateKnowledgeRecord = createKnowledgeUpdater({ pool, embed });
 // Fields that appear in the passage header (see chunk.js) also require rebuilding passages.
 const HEADER_FIELDS = ["title", "content", "summary", "tags", "type", "project"];
-async function updateKnowledge(id, patch) {
+async function updateKnowledge(id, patch, options) {
   if (patch.type !== undefined) {
     const type = normalizeType(patch.type);
     if (!type) throw new MemoryError(`Tipo "${patch.type}" desconhecido. Use um destes: ${TYPE_NAMES.join(", ")}.`);
@@ -210,7 +210,7 @@ async function updateKnowledge(id, patch) {
     const errors = lintMemory({ title: patch.title || "", content: patch.content, type: patch.type }).filter((p) => p.level === "error");
     if (errors.length) throw new MemoryError(errors.map((p) => p.message).join(" "), 422);
   }
-  const row = await updateKnowledgeRecord(id, patch);
+  const row = await updateKnowledgeRecord(id, patch, options);
   if (row && HEADER_FIELDS.some((key) => patch[key] !== undefined)) queueChunks(id);
   // Warnings describe the record as it is now, so the agent can fix the rest in the same turn.
   return row ? { ...row, warnings: lintMemory(row).filter((p) => p.level === "warning") } : row;
