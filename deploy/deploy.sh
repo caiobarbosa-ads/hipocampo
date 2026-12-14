@@ -35,7 +35,12 @@ for _ in $(seq 1 60); do
   if curl -fsS http://127.0.0.1:3001/health >/dev/null 2>&1; then echo " ok"; break; fi
   echo -n "."; sleep 3
 done
-curl -fsS http://127.0.0.1:3001/health && echo
+if ! curl -fsS http://127.0.0.1:3001/health; then
+  echo; echo "The app did not answer /health in 3 minutes:" >&2
+  compose ps; compose logs --tail 100 app
+  exit 1
+fi
+echo
 curl -fsS -o /dev/null -w "dashboard /health: %{http_code}\n" http://127.0.0.1:3002/health || true
 
 compose ps

@@ -153,3 +153,82 @@ test("setup downloads into a temporary folder and never overwrites the installer
     fs.rmSync(codexHome, { recursive: true, force: true });
   }
 });
+
+test("a file that only mentions knowledge_state is not a saved state", () => {
+  assert.equal(sessionWork([use("Write", { file_path: "notas.md", content: "chame knowledge_state com content: onde parou" })]).saved, false);
+  assert.equal(sessionWork([use("Edit", { file_path: "a.md", new_string: 'knowledge_state({"content": "x"})' })]).saved, false);
+});
+
+test("the prompt hook gives up on a slow server after about 4 s, as documented", async () => {
+  const { createServer } = await import("node:http");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const server = createServer((req, res) => setTimeout(() => res.end("{}"), 8000));
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const start = Date.now();
+  try {
+    const child = promisify(execFile)(process.execPath, [path.join(here, "knowledge-prompt.mjs")], {
+      env: { ...process.env, KNOWLEDGE_MCP_TOKEN: "T", KNOWLEDGE_URL: `http://127.0.0.1:${server.address().port}` },
+    });
+    const id = `teste-lento-${process.pid}-${Date.now()}`;
+    child.child.stdin.end(JSON.stringify({ session_id: id, prompt: "como faço o deploy deste projeto?", cwd: here }));
+    await child;
+    assert.ok(Date.now() - start < 6000, `took ${Date.now() - start} ms`);
+    // The session file in the shared temp folder never keeps what the person typed.
+    const { readFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const file = path.join(tmpdir(), `knowledge-hook-${id}.json`);
+    assert.doesNotMatch(readFileSync(file, "utf8"), /deploy/);
+    rmSync(file);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("setup keeps the first backup of each config and writes the key only where the user can read it", async () => {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "hipocampo-test-home-"));
+  const codexHome = path.join(home, ".codex");
+  const agy = path.join(home, ".gemini", "config");
+  fs.mkdirSync(codexHome, { recursive: true });
+  fs.mkdirSync(agy, { recursive: true });
+  const toml = 'model = "original"\n';
+  const agyConfig = '{ "mcpServers": { "outro": {} } }';
+  fs.writeFileSync(path.join(codexHome, "config.toml"), toml);
+  fs.writeFileSync(path.join(agy, "mcp_config.json"), agyConfig, { mode: 0o644 });
+  const { createServer } = await import("node:http");
+  const server = createServer((req, res) => {
+    const name = req.url.replace("/api/install/", "");
+    if (!req.url.startsWith("/api/install/")) return res.writeHead(404).end();
+    res.end(fs.readFileSync(path.join(here, name), "utf8"));
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try {
+    const run = () => promisify(execFile)(process.execPath, [path.join(here, "install.mjs"), "codex", "antigravity", "--setup", `--url=http://127.0.0.1:${server.address().port}`], {
+      env: { ...process.env, KNOWLEDGE_MCP_TOKEN: "T", CODEX_HOME: codexHome, HOME: home, USERPROFILE: home },
+    });
+    await run();
+    await run();
+    assert.equal(fs.readFileSync(path.join(codexHome, "config.toml.antes-hooks-knowledge"), "utf8"), toml);
+    assert.equal(fs.readFileSync(path.join(agy, "mcp_config.json.antes-hooks-knowledge"), "utf8"), agyConfig);
+    assert.match(fs.readFileSync(path.join(agy, "mcp_config.json"), "utf8"), /Bearer T/);
+    if (process.platform !== "win32") {
+      for (const name of ["mcp_config.json", "mcp_config.json.antes-hooks-knowledge"]) {
+        assert.equal(fs.statSync(path.join(agy, name)).mode & 0o777, 0o600, name);
+      }
+    }
+  } finally {
+    server.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});

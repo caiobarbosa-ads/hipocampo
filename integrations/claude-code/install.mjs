@@ -211,7 +211,7 @@ function saveToken(token) {
   }
   const file = path.join(home, (process.env.SHELL || "").endsWith("zsh") ? ".zshrc" : ".bashrc");
   const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-  fs.writeFileSync(file, withTokenExport(text, token), { mode: 0o600 });
+  writePrivate(file, withTokenExport(text, token));
   return say("inFile", { file });
 }
 
@@ -222,12 +222,23 @@ function windowsUserEnv(name) {
   } catch { return ""; }
 }
 
+// The first copy is the user's original: later runs never replace it.
+function backupOnce(file, raw) {
+  try { fs.writeFileSync(`${file}.antes-hooks-knowledge`, raw, { flag: "wx", mode: 0o600 }); } catch (e) { if (e.code !== "EEXIST") throw e; }
+}
+
 function readJson(file) {
   if (!fs.existsSync(file)) return {};
   const raw = fs.readFileSync(file, "utf8");
   const data = JSON.parse(raw); // A broken file stops here, untouched.
-  fs.writeFileSync(`${file}.antes-hooks-knowledge`, raw);
+  backupOnce(file, raw);
   return data;
+}
+
+// For files that hold the key: readable only by the user (mode applies only on creation, hence chmod).
+function writePrivate(file, text) {
+  fs.writeFileSync(file, text, { mode: 0o600 });
+  fs.chmodSync(file, 0o600);
 }
 
 function copyScripts(dir) {
@@ -267,7 +278,7 @@ async function setup({ url, token, claudeDir, codexDir, agyDir, want }) {
   if (want("codex", codexDir)) {
     const file = path.join(codexDir, "config.toml");
     const toml = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-    if (toml) fs.writeFileSync(`${file}.antes-hooks-knowledge`, toml);
+    if (toml) backupOnce(file, toml);
     fs.mkdirSync(codexDir, { recursive: true });
     fs.writeFileSync(file, withCodexMcp(toml, url));
     writeRules(path.join(codexDir, "AGENTS.md"));
@@ -276,7 +287,7 @@ async function setup({ url, token, claudeDir, codexDir, agyDir, want }) {
   if (want("antigravity", path.dirname(agyDir))) {
     const file = path.join(agyDir, "mcp_config.json");
     fs.mkdirSync(agyDir, { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(withAgyMcp(readJson(file), url, token), null, 2)}\n`);
+    writePrivate(file, `${JSON.stringify(withAgyMcp(readJson(file), url, token), null, 2)}\n`);
     writeRules(path.join(agyDir, "rules", "knowledge-memory.md"));
     console.log(say("agyMcp"));
   }
