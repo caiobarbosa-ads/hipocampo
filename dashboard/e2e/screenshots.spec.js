@@ -42,6 +42,10 @@ for (const [lang, { code = lang, label, query, expected }] of Object.entries(LAN
     await desk.page.goto("/#/saude");
     // networkidle comes before the health page has drawn what it read.
     await expect(desk.page.locator("#health .reader-empty")).toHaveCount(0, { timeout: 30000 });
+    // smoke-test holds ~30 near-identical memories on purpose (simultaneous writes); show the realistic ones.
+    await desk.page.locator("#healthProject").selectOption("quality-test");
+    await expect(desk.page.locator("#healthProject")).toHaveValue("quality-test", { timeout: 30000 });
+    await expect(desk.page.locator("#health .reader-empty")).toHaveCount(0, { timeout: 30000 });
     await desk.page.waitForLoadState("networkidle");
     await shot(desk.page, "health");
     await desk.context.close();
