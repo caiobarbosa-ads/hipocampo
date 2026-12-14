@@ -86,7 +86,7 @@ Uma cópia no mesmo servidor não sobrevive à perda do servidor. Leve a pasta `
 Restaurar pela linha de comando num banco vazio:
 
 ```sh
-docker exec -i $(docker compose -f compose.prod.yaml ps -q postgres) pg_restore -U postgres -d knowledge --no-owner < arquivo.dump
+docker exec -i $(docker compose -f compose.prod.yaml ps -q postgres) pg_restore -U hipocampo -d knowledge --no-owner --no-privileges --no-comments < arquivo.dump
 ```
 
 ## Segurança

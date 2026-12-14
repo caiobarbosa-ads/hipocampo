@@ -19,6 +19,20 @@ const TMP_PREFIX = "hipocampo-backup-";
 
 // The server's time zone from TZ (UTC when unset). Node reports an invalid name as Etc/Unknown, which Intl
 // and PostgreSQL refuse, so it falls back to UTC.
+// Empties the database before a restore. The hipocampo user drops what it owns and keeps
+// pgvector, which only the superuser can install (deploy/postgres-init.sh); an install that
+// still connects as the superuser recreates the whole schema. See restoreList.
+export const CLEAR_DATABASE = `DO $$
+BEGIN
+  IF (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+    DROP SCHEMA IF EXISTS public CASCADE;
+    CREATE SCHEMA public;
+    CREATE EXTENSION vector;
+  ELSE
+    EXECUTE 'DROP OWNED BY CURRENT_USER';
+  END IF;
+END $$;`;
+
 export function serverTimeZone() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // On Linux an invalid TZ gives no zone at all (or Etc/Unknown) instead of an error.
@@ -74,6 +88,12 @@ function runTool(cmd, args, databaseUrl, { stdin, stdout, timeout = PG_TOOL_TIME
 }
 
 const capture = (into) => (stream) => stream.on("data", (d) => into.push(d));
+
+// The public schema and pgvector belong to the database, not to the backup: CLEAR_DATABASE
+// keeps or recreates them, so the restore skips their entries (a schema created by an old
+// restore would otherwise fail with "already exists", and only pgvector's owner may comment on it).
+const KEPT_IN_PLACE = /^\d+; \d+ \d+ (SCHEMA - public|EXTENSION - vector|COMMENT - (SCHEMA public|EXTENSION vector))(\s|$)/;
+export const restoreList = (list) => list.split("\n").map((line) => (KEPT_IN_PLACE.test(line) ? `;${line}` : line)).join("\n");
 
 async function listArchive(file) {
   const out = [];
@@ -235,14 +255,16 @@ export function createBackup({ pool, databaseUrl, log = console }) {
     busy = "restauração";
     uploads.delete(token);
     const started = Date.now();
+    const listFile = `${u.file}.list`;
     try {
+      await fs.promises.writeFile(listFile, restoreList(await listArchive(u.file)), { mode: 0o600 });
       // One transaction: the old schema is dropped and the dump loaded, or nothing changes.
       // lock_timeout keeps a long query of the app from holding the panel forever.
       await runTool("psql", ["--no-psqlrc", "--quiet", "--set", "ON_ERROR_STOP=1", "--single-transaction", "--file", "-"], databaseUrl, {
         stdin: (sink) => {
           sink.on("error", () => {});
-          sink.write("SET lock_timeout = '60s';\nDROP SCHEMA IF EXISTS public CASCADE;\nCREATE SCHEMA public;\n");
-          const dump = spawn("pg_restore", ["--clean", "--if-exists", "--no-owner", "--no-privileges", "--file", "-", u.file], { stdio: ["ignore", "pipe", "pipe"] });
+          sink.write(`SET lock_timeout = '60s';\n${CLEAR_DATABASE}\n`);
+          const dump = spawn("pg_restore", ["--no-owner", "--no-privileges", "--use-list", listFile, "--file", "-", u.file], { stdio: ["ignore", "pipe", "pipe"] });
           let err = "";
           dump.stderr.on("data", (d) => { err += d; });
           dump.stdout.pipe(sink, { end: false });
@@ -262,7 +284,7 @@ export function createBackup({ pool, databaseUrl, log = console }) {
       res.status(500).json({ error: `A restauração falhou e nada foi alterado: ${e.message}` });
     } finally {
       busy = "";
-      fs.promises.rm(u.file, { force: true }).catch(() => {});
+      for (const f of [u.file, listFile]) fs.promises.rm(f, { force: true }).catch((e) => log.error?.("Could not delete a temporary backup file:", e.message));
     }
   }
 

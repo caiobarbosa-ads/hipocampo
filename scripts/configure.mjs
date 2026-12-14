@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const target = fileURLToPath(new URL('../.env', import.meta.url));
 const secret = () => randomBytes(32).toString('hex');
 const databasePassword = secret();
+const appPassword = secret();
 // Language of the memories (pt, es or en): --language=es, otherwise the system's language, otherwise pt.
 const asked = process.argv.find((a) => a.startsWith('--language='))?.split('=')[1] || Intl.DateTimeFormat().resolvedOptions().locale;
 const language = ['pt', 'es', 'en'].find((code) => String(asked).toLowerCase().startsWith(code)) || 'pt';
@@ -13,7 +14,9 @@ const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const content = [
   '# Local credentials. Do not share or commit this file.',
   `POSTGRES_PASSWORD=${databasePassword}`,
-  `DATABASE_URL=postgresql://postgres:${databasePassword}@postgres:5432/knowledge`,
+  '# The app and the dashboard use their own database user, without superuser rights.',
+  `HIPOCAMPO_DB_PASSWORD=${appPassword}`,
+  `DATABASE_URL=postgresql://hipocampo:${appPassword}@postgres:5432/knowledge`,
   `MCP_API_KEY=${secret()}`,
   `DASHBOARD_PASSWORD=${secret()}`,
   '# Language of the memories: pt, es or en.',
