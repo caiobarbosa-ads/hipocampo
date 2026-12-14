@@ -13,6 +13,22 @@ Memória de longo prazo para agentes de IA. O Claude Code, o Codex e o Antigravi
 
 Cada instalação começa vazia e gera as próprias senhas. Este repositório não traz memórias, banco nem credenciais de ninguém.
 
+## Quão bem ele encontra as memórias
+
+A cada push, o CI instala o Hipocampo do zero e grava 29 memórias fictícias em inglês, português e espanhol: uma loja virtual, uma padaria, uma horta comunitária e um clube de astronomia. Depois faz 36 perguntas escritas com palavras diferentes das memórias e confere se a memória certa aparece entre os três primeiros resultados. Esta rodada usou o reranker local, sem chave do Claude Haiku:
+
+| Tipo de pergunta | Perguntas | Primeiro resultado | Top 3 |
+|---|---:|---:|---:|
+| Mesmo sentido, outras palavras | 18 | 100% | 100% |
+| Um detalhe do texto | 3 | 100% | 100% |
+| Só algumas palavras-chave | 3 | 100% | 100% |
+| Memória atual, não a que ela substituiu | 1 | 100% | 100% |
+| Pergunta em outro idioma | 8 | 88% | 88% |
+| Sem acentos | 3 | 100% | 100% |
+| **Todas** | **36** | **97%** | **97%** |
+
+O único erro: "¿cuándo se puede publicar una nueva versión?" (em espanhol), para uma memória em inglês sobre os dias de deploy, que veio em quarto lugar. As perguntas e as memórias estão em [scripts/search-quality.json](scripts/search-quality.json). Para medir no seu computador, rode `node scripts/search-quality.mjs` numa instalação descartável, porque ele grava as memórias fictícias no banco.
+
 ## Instalar no seu computador
 
 Requisitos: Docker com Docker Compose v2, Node.js 22 ou superior e cerca de 10 GB de disco livres.
