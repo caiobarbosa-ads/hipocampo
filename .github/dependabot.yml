@@ -1,0 +1,19 @@
+# Monthly update proposals for the CI actions and the npm dependencies of the app and the dashboard.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: monthly
+    ignore:
+      # Pinned: other versions change the BGE-M3 vectors (see AGENTS.md); update by hand after comparing vectors.
+      - dependency-name: onnxruntime-node
+      - dependency-name: onnxruntime-common
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule:
+      interval: monthly
