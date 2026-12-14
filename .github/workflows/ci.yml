@@ -89,15 +89,6 @@ jobs:
       - name: The model cache survives as the unprivileged user
         run: docker compose -f compose.local.yaml exec -T app sh -c 'test -w /data/models && ls /data/models | head'
 
-      - name: HTTPS profile and Caddyfile are valid
-        run: |
-          cp .env /tmp/prod.env
-          printf 'APP_DOMAIN=mcp.example.com\nDASHBOARD_DOMAIN=panel.example.com\n' >> /tmp/prod.env
-          docker compose -f compose.prod.yaml --env-file /tmp/prod.env --profile https config -q
-          docker run --rm -e APP_DOMAIN=mcp.example.com -e DASHBOARD_DOMAIN=panel.example.com \
-            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10-alpine \
-            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-
       - name: Logs
         if: failure()
         run: docker compose -f compose.local.yaml logs --tail 200
@@ -105,3 +96,61 @@ jobs:
       - name: Stop (throwaway runner, volumes go with it)
         if: always()
         run: docker compose -f compose.local.yaml down
+
+  production:
+    name: Production deploy behind HTTPS, tested in real browsers
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # *.localhost names get certificates from Caddy's own authority instead of Let's Encrypt.
+      - name: Create .env with two HTTPS domains (fresh secrets, never printed)
+        run: |
+          node scripts/configure.mjs
+          for k in POSTGRES_PASSWORD HIPOCAMPO_DB_PASSWORD MCP_API_KEY DASHBOARD_PASSWORD; do
+            echo "::add-mask::$(grep "^$k=" .env | cut -d= -f2-)"
+          done
+          printf 'APP_DOMAIN=mcp.localhost\nDASHBOARD_DOMAIN=panel.localhost\n' >> .env
+          echo '127.0.0.1 mcp.localhost panel.localhost' | sudo tee -a /etc/hosts
+
+      - name: Deploy exactly as docs/producao.md says
+        run: ./deploy/deploy.sh
+
+      - name: Trust Caddy's local certificate authority
+        run: |
+          for i in $(seq 30); do
+            docker compose -f compose.prod.yaml --profile https cp caddy:/data/caddy/pki/authorities/local/root.crt /tmp/caddy-root.crt 2>/dev/null \
+              && curl -fsS --cacert /tmp/caddy-root.crt https://panel.localhost/health && break
+            sleep 2
+          done
+          curl -fsS --cacert /tmp/caddy-root.crt https://mcp.localhost/health
+
+      - name: End-to-end smoke test through HTTPS
+        run: node scripts/smoke.mjs --yes-replace-database --app=https://mcp.localhost --dashboard=https://panel.localhost --compose=compose.prod.yaml
+        env:
+          NODE_EXTRA_CA_CERTS: /tmp/caddy-root.crt
+
+      - name: Install Playwright with Chromium, Firefox and WebKit
+        working-directory: dashboard
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+
+      # Each test runs three times to catch flaky ones.
+      - name: Browsers on desktop and phones, accessibility, two people at once, connection dropped
+        working-directory: dashboard
+        run: npx playwright test -c playwright.e2e.config.js --repeat-each=3
+        env:
+          E2E_URL: https://panel.localhost
+
+      - name: Logs
+        if: failure()
+        run: docker compose -f compose.prod.yaml --profile https logs --tail 200
+
+      - name: Stop (throwaway runner, volumes go with it)
+        if: always()
+        run: docker compose -f compose.prod.yaml --profile https down

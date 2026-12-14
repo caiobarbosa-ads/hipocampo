@@ -94,6 +94,19 @@ const viaMcp = await rpc(3, "tools/call", { name: "knowledge_search", arguments:
 const mcpText = (viaMcp.body.result?.content || []).map((c) => c.text).join("\n");
 check(!viaMcp.body.result?.isError && mcpText.includes(String(kept.body.id).slice(0, 8)), "knowledge_search over MCP finds the memory");
 
+step("Simultaneous users");
+// Several agents at once: writes, searches and MCP calls in flight together must all succeed.
+const together = await Promise.all([
+  ...[1, 2, 3, 4, 5, 6].map((i) => post(`${APP}/api/knowledge`, {
+    project: "smoke-test", type: "fato", decision: "create", title: `Smoke test: simultaneous writer number ${i}`,
+    content: `Fictional memory ${i} written at the same time as five others by scripts/smoke.mjs on ${stamp}.`,
+  }, KEY, 10 * 60000)),
+  ...[1, 2, 3, 4, 5, 6].map(() => post(`${APP}/api/search`, { query: "lighthouse door", project: "smoke-test" }, KEY, 10 * 60000)),
+  ...[11, 12].map((id) => rpc(id, "tools/call", { name: "knowledge_search", arguments: { query: "lighthouse", project: "smoke-test" } })),
+]);
+const statuses = together.map((r) => r.status);
+check(statuses.every((s) => s === 200 || s === 201) && together.slice(0, 6).every((r) => r.body.id), `14 simultaneous requests all succeeded (${statuses.join(" ")})`);
+
 step("Dashboard");
 const origin = { Origin: DASH, "Content-Type": "application/json" };
 check((await post(`${DASH}/dashboard/login`, { key: "wrong" }, origin)).status === 401, "wrong password refused");
@@ -132,6 +145,14 @@ check(later.body.id, "memory written after the backup");
 
 const upload = (body, name) => json(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": name }, body, timeout: 600000 });
 check((await upload(bytes.subarray(0, Math.floor(bytes.length * 0.8)), "cut.dump")).status === 400, "a backup cut short is refused before anything changes");
+// The connection drops halfway through an upload: the dashboard must not stay busy afterwards
+// (the next upload, below, would get 409 if it did).
+const dropped = new AbortController();
+const halfSent = new ReadableStream({ start(c) { c.enqueue(bytes.subarray(0, bytes.length >> 1)); setTimeout(() => dropped.abort(), 1000); } });
+await fetch(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": "dropped.dump" }, body: halfSent, duplex: "half", signal: dropped.signal }).catch(() => {});
+let afterDrop;
+for (let i = 0; i < 10 && (afterDrop = await upload(bytes.subarray(0, 100), "after-drop.dump")).status === 409; i++) await new Promise((res) => setTimeout(res, 1000));
+check(afterDrop.status === 400, `an upload cut off by a dropped connection does not leave the dashboard busy (${afterDrop.status})`);
 
 if (COMPOSE) {
   // Another session holds a lock on the memories past the restore's 60 s lock_timeout, so the
