@@ -21,6 +21,8 @@ const TMP_PREFIX = "hipocampo-backup-";
 // and PostgreSQL refuse, so it falls back to UTC.
 export function serverTimeZone() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // On Linux an invalid TZ gives no zone at all (or Etc/Unknown) instead of an error.
+  if (!zone || zone === "Etc/Unknown") return "UTC";
   try {
     new Intl.DateTimeFormat("en", { timeZone: zone });
     return zone;
