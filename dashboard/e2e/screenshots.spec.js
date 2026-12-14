@@ -8,15 +8,14 @@ import { sampleShot } from "../tests/sample-shot.js";
 test.skip(!process.env.E2E_URL || !process.env.SHOTS, "set E2E_URL and SHOTS to take the README screenshots");
 
 const PASSWORD = readFileSync(new URL("../../.env", import.meta.url), "utf8").match(/^DASHBOARD_PASSWORD=(.*)$/m)?.[1].trim();
-// The library box filters by words, so each language filters by a word that several of its memories share;
-// opened is the memory shown in the reader.
+// The library box filters by words, so each language filters by a word that several of its memories share.
 const LANGS = {
-  en: { label: "SAMPLE · fictional data", query: "Fernhill", expected: /Fernhill/i, opened: /charged twice/i },
-  "pt-BR": { code: "pt", label: "AMOSTRA · dados fictícios", query: "horta", expected: /horta/i, opened: /composteira/i },
-  es: { label: "MUESTRA · datos ficticios", query: "panadería", expected: /panadería/i, opened: /horno/i },
+  en: { label: "SAMPLE · fictional data", query: "Fernhill", expected: /Fernhill/i },
+  "pt-BR": { code: "pt", label: "AMOSTRA · dados fictícios", query: "horta", expected: /horta/i },
+  es: { label: "MUESTRA · datos ficticios", query: "panadería", expected: /panadería/i },
 };
 
-for (const [lang, { code = lang, label, query, expected, opened }] of Object.entries(LANGS)) {
+for (const [lang, { code = lang, label, query, expected }] of Object.entries(LANGS)) {
   test(`README screenshots in ${lang}`, async ({ browser }) => {
     const shot = (page, name) => sampleShot(page, { path: `${process.env.SHOTS}/${lang}-${name}.png`, label });
     const open = async (options) => {
@@ -36,13 +35,18 @@ for (const [lang, { code = lang, label, query, expected, opened }] of Object.ent
     await expect(first).toContainText(expected);
     await desk.page.waitForLoadState("networkidle");
     await shot(desk.page, "search");
-    await desk.page.locator("#libItems .lib-item", { hasText: opened }).first().click();
-    await expect(desk.page.locator("#reader h2")).toContainText(opened);
+    // The first result stays at the top of the list, so the open memory shows highlighted in the image.
+    const title = (await first.locator(".lib-item > b").textContent()).trim();
+    await first.locator(".lib-item").click();
+    await expect(desk.page.locator("#reader h2")).toHaveText(title);
     await desk.page.waitForLoadState("networkidle");
     await shot(desk.page, "memory");
     // README image: the list and the open memory, down to the end of its text, without the page title.
+    // boundingBox is relative to the viewport and the clip to the whole page: add the scroll.
+    const scrollY = await desk.page.evaluate(() => window.scrollY);
     const lib = await desk.page.locator("#library").boundingBox();
     const body = await desk.page.locator("#reader .reader-body").boundingBox();
+    lib.y += scrollY; body.y += scrollY;
     const clip = { x: lib.x - 24, y: lib.y - 24, width: lib.width + 48, height: body.y + body.height + 32 - (lib.y - 24) };
     await sampleShot(desk.page, { path: `${process.env.SHOTS}/${lang}-readme.png`, label, discreet: true, fadeBottom: 32, clip, fullPage: true });
     await desk.page.goto("/#/saude");
