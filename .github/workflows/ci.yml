@@ -68,7 +68,7 @@ jobs:
           docker compose -f compose.local.yaml exec -T dashboard sh -c 'pg_restore --version | awk "{split(\$3,v,\".\"); exit !(v[1]>17 || (v[1]==17 && v[2]>=6))}"'
 
       - name: End-to-end smoke test
-        run: node scripts/smoke.mjs --yes-replace-database
+        run: node scripts/smoke.mjs --yes-replace-database --compose=compose.local.yaml
 
       # The restore above ran as this user: it owns the data but cannot run server programs.
       - name: The app's database user is not a superuser
