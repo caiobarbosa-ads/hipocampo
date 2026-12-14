@@ -1,5 +1,7 @@
 # Hipocampo
 
+[![CI](../../actions/workflows/ci.yml/badge.svg?branch=main)](../../actions/workflows/ci.yml?query=branch%3Amain)
+
 [English](README.md) · [Português](README.pt-BR.md) · **Español**
 
 Memoria de largo plazo para agentes de IA. Claude Code, Codex y Antigravity guardan y consultan la misma memoria por MCP, y así continúan un trabajo entre sesiones y entre agentes. Funciona en tu computadora o en tu servidor, y las memorias se quedan contigo.
