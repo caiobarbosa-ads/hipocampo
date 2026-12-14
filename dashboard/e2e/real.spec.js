@@ -48,15 +48,15 @@ async function openEditor(page, id) {
 }
 
 async function axeViolations(page) {
-  // Screens fade in over 1.2 s: measure the colours people read, not a half-transparent frame.
-  await page.evaluate(() => Promise.all(document.getAnimations()
-    .filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   return violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 test("every screen passes the WCAG 2.1 AA checks and fits the screen", async ({ page }) => {
+  // Screens fade in and Health redraws when its data arrives, restarting the fade: with reduced
+  // motion (the dashboard's own setting) axe measures the final colours, not a half-transparent frame.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
@@ -99,7 +99,10 @@ test("two people edit the same memory: the later save is refused and nothing is 
     await expect.poll(() => contentOf(page, id)).toBe(first);
 
     await other.page.locator("#fContent").fill(second);
+    const answer = other.page.waitForResponse((r) => r.request().method() === "PATCH");
     await other.page.locator("#editorSave").click();
+    const refused = await answer;
+    expect(refused.status(), `sent ${refused.request().postData()}, got ${await refused.text()}`).toBe(409);
     await expect(other.page.locator("#editorError")).not.toBeEmpty();
     await expect(other.page.locator("#fContent")).toHaveValue(second);
     expect(await contentOf(page, id)).toBe(first);
