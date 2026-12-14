@@ -38,7 +38,7 @@ export function createLinks({ pool }) {
     if (UUID.test(text)) return text;
     if (!PREFIX.test(text)) return null;
     const { rows } = await pool.query(
-      `SELECT id, title, status FROM knowledge_entries WHERE id::text LIKE $1 || '%' ORDER BY status = 'active' DESC, updated_at DESC LIMIT 5`,
+      `SELECT id, title, status FROM knowledge_entries WHERE replace(id::text, '-', '') LIKE replace($1, '-', '') || '%' ORDER BY status = 'active' DESC, updated_at DESC LIMIT 5`,
       [text]
     );
     if (rows.length > 1) throw new AmbiguousIdError(text, rows);
