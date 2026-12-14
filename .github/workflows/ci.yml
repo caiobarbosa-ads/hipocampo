@@ -120,6 +120,14 @@ jobs:
       - name: Deploy exactly as docs/producao.md says
         run: ./deploy/deploy.sh
 
+      # Run directly, the way the cron line in docs/producao.md runs it; keeps only the newest file.
+      - name: Scheduled backup script
+        run: |
+          BACKUP_KEEP=1 ./deploy/backup.sh
+          sleep 1
+          BACKUP_KEEP=1 ./deploy/backup.sh
+          [ "$(ls backups/hipocampo_*.dump | wc -l)" = 1 ]
+
       - name: Trust Caddy's local certificate authority
         run: |
           for i in $(seq 30); do
