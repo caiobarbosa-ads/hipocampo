@@ -6,6 +6,12 @@
 
 Memoria de largo plazo para agentes de IA. Claude Code, Codex y Antigravity guardan y consultan la misma memoria por MCP, y así continúan un trabajo entre sesiones y entre agentes. Funciona en tu computadora o en tu servidor, y las memorias se quedan contigo.
 
+![La pantalla Memorias con una memoria abierta](docs/img/es-memory.png)
+
+![La pantalla Salud: 28 memorias activas, todas en orden](docs/img/es-health.png)
+
+*Capturas tomadas por el CI en una instalación nueva, con memorias ficticias.*
+
 ## Qué incluye
 
 - **Servidor MCP y API** (`app/`): guarda las memorias en PostgreSQL con pgvector y busca por significado y por texto a la vez. Los vectores se calculan en tu propia computadora (modelo BGE-M3), sin enviar nada afuera.
