@@ -13,6 +13,22 @@ Long-term memory for AI agents. Claude Code, Codex and Antigravity write to and 
 
 Every installation starts empty and generates its own passwords. This repository holds no one's memories, database or credentials.
 
+## How well it finds memories
+
+On every push, CI installs Hipocampo from scratch and writes 29 fictional memories in English, Portuguese and Spanish: an online shop, a bakery, a community garden and an astronomy club. Then it asks 36 questions worded differently from the memories, and checks whether the right memory shows up in the first three results. This run used the local reranker, without a Claude Haiku key:
+
+| Kind of question | Questions | First result | Top 3 |
+|---|---:|---:|---:|
+| Same meaning, other words | 18 | 100% | 100% |
+| A detail from the text | 3 | 100% | 100% |
+| Just a few keywords | 3 | 100% | 100% |
+| Current memory, not the one it replaced | 1 | 100% | 100% |
+| Question in another language | 8 | 88% | 88% |
+| Without accents | 3 | 100% | 100% |
+| **All** | **36** | **97%** | **97%** |
+
+The one miss: "¿cuándo se puede publicar una nueva versión?" (Spanish) for an English memory about deploy days, which came fourth. The questions and memories are in [scripts/search-quality.json](scripts/search-quality.json). To measure on your own computer, run `node scripts/search-quality.mjs` on a throwaway installation, because it writes the fictional memories into the database.
+
 ## Install on your computer
 
 Requirements: Docker with Docker Compose v2, Node.js 22 or later and about 10 GB of free disk.
