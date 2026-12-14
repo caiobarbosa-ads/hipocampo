@@ -40,8 +40,11 @@ function safeEqual(a, b) {
   return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
 }
 
+// Logout ends every session of this single-admin panel, and so does a restart.
+let sessionEpoch = crypto.randomUUID();
+
 function makeSession() {
-  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + 12 * 60 * 60 * 1000 })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + 12 * 60 * 60 * 1000, epoch: sessionEpoch })).toString("base64url");
   const sig = crypto.createHmac("sha256", DASHBOARD_PASSWORD).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
@@ -53,13 +56,16 @@ function validSession(token) {
     const expected = crypto.createHmac("sha256", DASHBOARD_PASSWORD).update(payload).digest("base64url");
     if (!safeEqual(sig, expected)) return false;
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    return Number(data.exp) > Date.now();
+    return Number(data.exp) > Date.now() && data.epoch === sessionEpoch;
   } catch { return false; }
 }
 
 function cookies(req) {
   return Object.fromEntries(String(req.headers.cookie || "").split(";").map(v => v.trim()).filter(Boolean).map(v => {
-    const i = v.indexOf("="); return i < 0 ? [v, ""] : [v.slice(0, i), decodeURIComponent(v.slice(i + 1))];
+    const i = v.indexOf("=");
+    if (i < 0) return [v, ""];
+    // Other apps on the same host share these cookies; a bad escape in theirs must not break the panel.
+    try { return [v.slice(0, i), decodeURIComponent(v.slice(i + 1))]; } catch { return [v.slice(0, i), v.slice(i + 1)]; }
   }));
 }
 
@@ -186,6 +192,7 @@ app.post("/dashboard/login", (req, res) => {
 });
 
 app.post("/dashboard/logout", (_req, res) => {
+  sessionEpoch = crypto.randomUUID();
   res.setHeader("Set-Cookie", "knowledge_dashboard=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
   res.json({ ok: true });
 });
@@ -381,4 +388,6 @@ app.get("/dashboard/api/searches", auth, async (_req, res) => {
   catch (e) { res.status(e.status || 400).json({ error: e.message }); }
 });
 
-app.listen(PORT, "0.0.0.0", () => console.log(`Painel do Hipocampo ouvindo em 0.0.0.0:${PORT}`));
+const server = app.listen(PORT, "0.0.0.0", () => console.log(`Painel do Hipocampo ouvindo em 0.0.0.0:${PORT}`));
+// A 2 GB backup upload over a slow link takes longer than Node's 5-minute default.
+server.requestTimeout = 35 * 60 * 1000;

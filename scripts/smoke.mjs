@@ -4,7 +4,7 @@
 // Usage: node scripts/smoke.mjs --yes-replace-database [--app=http://127.0.0.1:3001] [--dashboard=http://127.0.0.1:3002]
 //   [--compose=compose.local.yaml]: also makes a restore fail halfway, through docker compose.
 // Reads MCP_API_KEY and DASHBOARD_PASSWORD from .env and never prints them.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -131,6 +131,9 @@ if (COMPOSE) {
   const failed = await post(`${DASH}/dashboard/api/backup/restore`, { token: held, confirm: "RESTAURAR" }, session, 600000);
   locker.kill();
   check(failed.status === 500, "a restore that fails halfway reports the failure");
+  await new Promise((res) => setTimeout(res, 2000));
+  const left = spawnSync("docker", ["compose", "-f", COMPOSE, "exec", "-T", "dashboard", "pgrep", "-x", "pg_restore"], { encoding: "utf8" });
+  check(left.status === 1, `no pg_restore is left running after the failed restore (${left.stdout.trim() || "none"})`);
   check((await json(`${APP}/api/knowledge/${later.body.id}`, { headers: KEY })).status === 200, "after the failed restore every memory is still there");
 }
 const validated = await json(`${DASH}/dashboard/api/backup/validate`, { method: "POST", headers: { ...session, "Content-Type": "application/octet-stream", "X-File-Name": "smoke.dump" }, body: bytes, timeout: 600000 });

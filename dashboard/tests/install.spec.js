@@ -6,13 +6,14 @@ import { sampleShot } from "./sample-shot.js";
 let csp = [];
 test.afterEach(() => expect(csp).toEqual([]));
 
-async function fixture(page, { url = "https://rag.example.test" } = {}) {
+async function fixture(page, { url = "https://rag.example.test", clipboard = true } = {}) {
   const calls = { key: 0 };
   csp = await watchCsp(page);
-  await page.addInitScript(() => {
+  // Over plain HTTP from another machine the browser has no navigator.clipboard at all.
+  await page.addInitScript((clipboard) => {
     window.__copied = [];
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied.push(t); } } });
-  });
+    Object.defineProperty(navigator, "clipboard", { value: clipboard ? { writeText: async (t) => { window.__copied.push(t); } } : undefined });
+  }, clipboard);
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.host !== "app.test") return route.abort();
@@ -59,4 +60,16 @@ test("instalação: without a public address the prompt points at port 3001 of t
   await fixture(page, { url: null });
   await page.goto("http://app.test/#/instalacao");
   await expect(page.locator("#installPrompt")).toContainText("--url=http://app.test:3001");
+});
+
+test("instalação: without clipboard access (plain HTTP) both buttons say copying was not allowed", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await fixture(page, { clipboard: false });
+  await page.goto("http://app.test/#/instalacao");
+  await page.locator("#installCopy").click();
+  await expect(page.locator("#installCopyState")).toHaveText("O navegador não permitiu copiar.");
+  await page.locator("#installKey").click();
+  await expect(page.locator("#installKeyState")).toHaveText("O navegador não permitiu copiar.");
+  expect(errors).toEqual([]);
 });
