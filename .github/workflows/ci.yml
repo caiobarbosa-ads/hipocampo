@@ -74,6 +74,24 @@ jobs:
       - name: Search quality on fictional memories, with the local reranker
         run: node scripts/search-quality.mjs
 
+      # The dashboard over those fictional memories, in English, Portuguese and Spanish.
+      - name: Screenshots for the READMEs
+        working-directory: dashboard
+        env:
+          E2E_URL: http://127.0.0.1:3002
+          SHOTS: ${{ runner.temp }}/screenshots
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test -c playwright.e2e.config.js --project=chromium e2e/screenshots.spec.js
+
+      - name: Keep the screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: readme-screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 7
+
       # The restore above ran as this user: it owns the data but cannot run server programs.
       - name: The app's database user is not a superuser
         run: |
