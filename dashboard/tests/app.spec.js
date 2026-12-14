@@ -303,3 +303,13 @@ test("language: the browser language picks Spanish, the footer switches to Engli
   expect(errors).toEqual([]);
   await context.close();
 });
+
+test("a malformed memory link still opens the library", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await fixture(page);
+  await page.goto("http://app.test/#/memorias/%E0");
+  await expect(page.locator("#pageTitle")).toHaveText("Memórias");
+  await expect(page.locator("#libItems li").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

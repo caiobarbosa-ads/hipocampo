@@ -304,7 +304,7 @@ function route() {
   document.title = `${ROUTES[page]} · Hipocampo`;
   $("#rail").classList.remove("is-open");
   $("#menuBtn").setAttribute("aria-expanded", "false");
-  if (page === "memorias") renderLibrary(changed, id ? decodeURIComponent(id) : "");
+  if (page === "memorias") renderLibrary(changed, id ? safeDecode(id) : "");
   if (page === "saude") renderHealth(true);
   if (page === "backup" && changed) renderBackup();
   if (page === "instalacao" && changed) renderInstall();
@@ -670,7 +670,8 @@ async function renderInstall() {
     ${panel(t("2. Chave do servidor"), `<p class="panel-note">${t("Quando o agente pedir, clique aqui. A chave vai só para a área de transferência: não aparece na tela nem no chat, e o agente a guarda no PC sem mostrar.")}</p>
       <div class="backup-actions">${btn(t("Copiar chave"), { variant: "secondary", size: "md", attrs: 'id="installKey"' })}<span class="backup-note" id="installKeyState" role="status" aria-live="polite"></span></div>`)}
   </div></div>`;
-  const copy = (text, state, done) => navigator.clipboard.writeText(text).then(() => { state.textContent = done; }, () => { state.textContent = t("O navegador não permitiu copiar."); });
+  // Plain HTTP from another machine has no navigator.clipboard.
+  const copy = (text, state, done) => (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => { state.textContent = done; }, () => { state.textContent = t("O navegador não permitiu copiar."); });
   $("#installCopy").onclick = () => copy(installPrompt(url), $("#installCopyState"), t("Pedido copiado. Cole no agente do PC novo."));
   $("#installKey").onclick = async () => {
     const state = $("#installKeyState");
