@@ -139,6 +139,12 @@ jobs:
           printf 'APP_DOMAIN=mcp.localhost\nDASHBOARD_DOMAIN=panel.localhost\n' >> .env
           echo '127.0.0.1 mcp.localhost panel.localhost' | sudo tee -a /etc/hosts
 
+      # Some runners already had port 443 taken (twice in December 2026): this names the process.
+      - name: Ports 80 and 443 are free for Caddy
+        run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )' | tee /tmp/ports.txt
+          [ "$(wc -l < /tmp/ports.txt)" -le 1 ]
+
       - name: Deploy exactly as docs/producao.md says
         run: ./deploy/deploy.sh
 
