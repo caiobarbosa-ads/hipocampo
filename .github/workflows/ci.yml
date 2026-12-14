@@ -70,6 +70,10 @@ jobs:
       - name: End-to-end smoke test
         run: node scripts/smoke.mjs --yes-replace-database --compose=compose.local.yaml
 
+      # Fictional memories and questions in other words and languages; fails below 90% in the top 3.
+      - name: Search quality on fictional memories, with the local reranker
+        run: node scripts/search-quality.mjs
+
       # The restore above ran as this user: it owns the data but cannot run server programs.
       - name: The app's database user is not a superuser
         run: |
