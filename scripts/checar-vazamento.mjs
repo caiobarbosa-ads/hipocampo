@@ -34,7 +34,7 @@ function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const listPath = process.env.HIPOCAMPO_TERMOS || path.join(root, 'termos-proibidos.txt');
   if (!existsSync(listPath)) {
-    console.error(`Falhou: lista de termos proibidos não encontrada em ${listPath}.`);
+    console.error(`Failed: list of forbidden terms not found at ${listPath}.`);
     process.exit(1);
   }
   const terms = parseTerms(readFileSync(listPath, 'utf8'));
@@ -43,10 +43,10 @@ function main() {
 
   let problems = 0;
   for (const file of files) {
-    for (const h of findTerms(file, terms)) { problems++; console.error(`${file}: nome do arquivo contém "${h.term}"`); }
+    for (const h of findTerms(file, terms)) { problems++; console.error(`${file}: file name contains "${h.term}"`); }
     const buf = readFileSync(path.join(root, file));
     if (buf.includes(0)) continue; // binary (fonts, images)
-    for (const h of findTerms(buf.toString('utf8'), terms, file)) { problems++; console.error(`${file}:${h.line}: contém "${h.term}"`); }
+    for (const h of findTerms(buf.toString('utf8'), terms, file)) { problems++; console.error(`${file}:${h.line}: contains "${h.term}"`); }
   }
 
   // gitleaks scans a copy of exactly the files git would publish, so ignored files such
@@ -58,15 +58,15 @@ function main() {
       copyFileSync(path.join(root, file), path.join(tmp, file));
     }
     const gl = spawnSync(process.env.GITLEAKS || 'gitleaks', ['dir', tmp, '--no-banner', '--redact', '--exit-code', '3'], { encoding: 'utf8' });
-    if (gl.error) { console.error(`Falhou: gitleaks não encontrado (${gl.error.code}). Instale com: winget install Gitleaks.Gitleaks`); process.exit(1); }
+    if (gl.error) { console.error(`Failed: gitleaks not found (${gl.error.code}). Install it from https://github.com/gitleaks/gitleaks (on Windows: winget install Gitleaks.Gitleaks).`); process.exit(1); }
     if (gl.status === 3) { problems++; console.error(gl.stdout + gl.stderr); }
-    else if (gl.status !== 0) { console.error(`Falhou: gitleaks saiu com ${gl.status}.\n${gl.stderr}`); process.exit(1); }
+    else if (gl.status !== 0) { console.error(`Failed: gitleaks exited with ${gl.status}.\n${gl.stderr}`); process.exit(1); }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 
-  if (problems) { console.error(`\nBloqueado: ${problems} problema(s) em ${files.length} arquivos.`); process.exit(1); }
-  console.log(`Limpo: ${files.length} arquivos, ${terms.length} termos e gitleaks sem achados.`);
+  if (problems) { console.error(`\nBlocked: ${problems} problem(s) in ${files.length} files.`); process.exit(1); }
+  console.log(`Clean: ${files.length} files, ${terms.length} terms, and gitleaks found nothing.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
