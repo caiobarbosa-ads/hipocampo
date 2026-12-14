@@ -1,5 +1,7 @@
 # Hipocampo: painel
 
+[English](README.md) · **Português** · [Español](README.es.md)
+
 Para instalar o projeto completo em uma base nova, comece pelo [README principal](../README.pt-BR.md).
 Ele inclui o PostgreSQL, a API de embeddings e o painel em `compose.local.yaml`.
 
@@ -76,7 +78,7 @@ Atualize app e dashboard juntos: a listagem retorna `{ items, total }`, a busca 
 
 - Lê e lista direto do mesmo PostgreSQL/pgvector.
 - Criação e edição passam pela API do servidor do Hipocampo para recalcular os embeddings BGE-M3.
-- Busca, fila de curadoria e curador usam a API do servidor do Hipocampo.
+- Fila de curadoria, curador e buscas recentes (tela Saúde) usam a API do servidor do Hipocampo.
 - Exclusão é direta no PostgreSQL.
 - Backup: `POST /dashboard/api/backup/export` gera `pg_dump -Fc` do banco inteiro
   num temporário, confere com `pg_restore --list` e baixa como `hipocampo_AAAAMMDD_HHMMSS.dump`,
@@ -87,7 +89,7 @@ Atualize app e dashboard juntos: a listagem retorna `{ items, total }`, a busca 
   dados numa única transação do `psql` (apaga e recria o schema `public` e carrega o dump);
   qualquer erro desfaz tudo. A imagem instala `postgresql17-client`; o temporário é apagado ao
   fim, ao cancelar, depois de 30 minutos e na subida do processo. O resumo conta registros e
-  ativas no arquivo e no banco ("120 registros (95 ativas)"): o menu mostra só as ativas, o
+  ativas no arquivo e no banco ("120 registros (95 ativas)"): a tela Memórias abre filtrada nas ativas, o
   backup leva também as substituídas e arquivadas. Teste a restauração só num banco
   descartável, nunca no banco em uso: o MCP de todos os agentes usa este banco.
 
@@ -103,7 +105,7 @@ a página com a mesma CSP e falham se ela bloquear algo. Atrás de proxy, manten
 ## Testes
 
 `npm ci`, `npx playwright install chromium firefox`, `npm test`. `tests/app.spec.js` cobre
-login, biblioteca, editor, saúde, backup, instalação, idiomas, paleta, atalhos e celular (também no Firefox) com API
+login, Memórias, editor, saúde, backup, instalação, idiomas, paleta, atalhos e celular (também no Firefox) com API
 simulada; `search.spec.js` e `memory.spec.js` testam o ranking e a memória
 4.0 em PGlite com pgvector; `assets.spec.js` sobe o servidor de produção. Nenhum teste acessa
 dados de produção nem carrega o BGE-M3. O login usa `DASHBOARD_PASSWORD`, não a chave MCP.

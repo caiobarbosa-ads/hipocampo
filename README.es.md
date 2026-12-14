@@ -2,14 +2,14 @@
 
 [English](README.md) · [Português](README.pt-BR.md) · **Español**
 
-Memoria de largo plazo para agentes de IA. Claude Code, Codex y Antigravity guardan y consultan la misma memoria por MCP, y así continúan un trabajo entre sesiones y entre agentes. Funciona en tu computadora o en tu servidor, y las memorias se quedan solo contigo.
+Memoria de largo plazo para agentes de IA. Claude Code, Codex y Antigravity guardan y consultan la misma memoria por MCP, y así continúan un trabajo entre sesiones y entre agentes. Funciona en tu computadora o en tu servidor, y las memorias se quedan contigo.
 
 ## Qué incluye
 
-- **Servidor MCP y API** (`app/`): guarda las memorias en PostgreSQL con pgvector y busca por significado y por texto a la vez. Los vectores se calculan en la propia computadora (modelo BGE-M3), sin enviar nada afuera.
+- **Servidor MCP y API** (`app/`): guarda las memorias en PostgreSQL con pgvector y busca por significado y por texto a la vez. Los vectores se calculan en tu propia computadora (modelo BGE-M3), sin enviar nada afuera.
 - **Panel web** (`dashboard/`): pantallas Memorias, Salud, Backup e Instalación, en portugués, español e inglés.
-- **Integración con los agentes** (`integrations/claude-code/`): hooks que traen las memorias adecuadas a la conversación y reglas que enseñan al agente a escribir bien.
-- **Curador automático**: cada madrugada archiva lo que venció y ordena memorias grandes o mal escritas, sin borrar nunca nada.
+- **Integración con los agentes** (`integrations/claude-code/`): hooks que traen las memorias adecuadas a la conversación y reglas que enseñan al agente a escribir buenas memorias.
+- **Curador automático**: cada noche archiva lo que venció y ordena memorias grandes o mal escritas, sin borrar nunca nada.
 
 Cada instalación empieza vacía y genera sus propias contraseñas. Este repositorio no trae memorias, base de datos ni credenciales de nadie.
 
@@ -30,13 +30,13 @@ Si prefieres, abre esta carpeta en Claude Code o en Codex y pide: "Lee README.es
 
 ## Conectar tus agentes
 
-En la pestaña **Instalación** del panel, copia el pedido y pégalo en Claude Code, Codex o Antigravity. El agente conecta el MCP, instala los hooks y añade las reglas de la memoria, sin mostrar la clave en la conversación. También se puede hacer a mano: `node integrations/claude-code/install.mjs --setup`. Cómo funciona cada hook: [docs/instalacao.es.md](docs/instalacao.es.md#conectar-un-asistente-por-mcp).
+En la pestaña **Instalación** del panel, usa **Copiar petición** y pega el texto en Claude Code, Codex o Antigravity. El agente conecta el MCP, instala los hooks y añade las reglas de la memoria, sin mostrar la clave en la conversación. También se puede hacer a mano: `node integrations/claude-code/install.mjs --setup`. Cómo funciona cada hook: [docs/instalacao.es.md](docs/instalacao.es.md#conectar-un-asistente-por-mcp).
 
 ## Idioma y zona horaria
 
-- `MEMORY_LANGUAGE` (`pt`, `es` o `en`): idioma en que se escriben y curan las memorias y de las reglas que reciben los agentes. Cambiarlo después no traduce las memorias antiguas.
+- `MEMORY_LANGUAGE` (`pt`, `es` o `en`): idioma en que se escriben y se curan las memorias, y también el de las reglas que reciben los agentes. Cambiarlo después no traduce las memorias antiguas.
 - El idioma del panel es otra elección: sigue al navegador y se cambia en el pie de página.
-- `TZ` (nombre IANA, como `America/Mexico_City`): hora del curador, días de la actividad y nombre de los archivos de copia de seguridad. `configure.mjs` guarda la zona de tu computadora; sin la variable, vale UTC.
+- `TZ` (nombre IANA, como `America/Mexico_City`): hora del curador, días del gráfico de actividad y nombre de los archivos de copia de seguridad. `configure.mjs` guarda la zona de tu computadora; sin la variable, vale UTC.
 
 ## Claude Haiku (opcional)
 
@@ -44,7 +44,7 @@ Sin ninguna clave, todo funciona con modelos locales: la búsqueda se reordena c
 
 Con tu propia clave de Anthropic en `ANTHROPIC_API_KEY` del `.env`, Claude Haiku reordena las búsquedas, escribe el contexto y las palabras clave de cada memoria, reescribe búsquedas débiles y divide memorias grandes en el curador. La búsqueda es más precisa, pero:
 
-- las llamadas se cobran en tu cuenta de Anthropic (los valores por defecto priorizan la calidad; para gastar menos, mira [app/README.md](app/README.md#claude-haiku-opcional), en portugués);
+- las llamadas se cobran en tu cuenta de Anthropic (los valores por defecto priorizan la calidad; para gastar menos, mira [app/README.es.md](app/README.es.md#claude-haiku-opcional));
 - el texto de las memorias consultadas o curadas pasa por la API de Anthropic. Los vectores siguen siendo locales.
 
 ## Copia de seguridad
@@ -61,7 +61,7 @@ Para acceder a la misma memoria desde varias computadoras, instálalo en un serv
 
 ## Desarrollo
 
-Pruebas: `npm ci` y `npm test` en `app/`; `npm ci`, `npx playwright install chromium firefox` y `npm test` en `dashboard/`. Antes de enviar un cambio, ejecuta `node scripts/verificar.mjs` y envíalo solo con `PORTÃO ABERTO`. Detalles técnicos (en portugués): [app/README.md](app/README.md) y [dashboard/README.md](dashboard/README.md).
+Pruebas: `npm ci` y `npm test` en `app/`; `npm ci`, `npx playwright install chromium firefox` y `npm test` en `dashboard/`. Antes de enviar un cambio, ejecuta `node scripts/verificar.mjs` y envíalo solo si termina con `GATE OPEN`. Detalles técnicos: [app/README.es.md](app/README.es.md) y [dashboard/README.es.md](dashboard/README.es.md).
 
 ## Licencia
 

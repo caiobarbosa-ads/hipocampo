@@ -2,7 +2,7 @@
 
 [English](producao.en.md) · [Português](producao.md) · **Español**
 
-Esta guía pone Hipocampo en un servidor Linux con Docker (un VPS, por ejemplo) para que tus agentes accedan a la memoria desde cualquier computadora. Para usarlo solo en tu computadora, sigue `docs/instalacao.es.md`.
+Esta guía pone Hipocampo en un servidor Linux con Docker (un VPS, por ejemplo) para que tus agentes accedan a la memoria desde cualquier computadora. Si solo lo vas a usar en tu computadora, sigue `docs/instalacao.es.md`.
 
 ## Requisitos
 

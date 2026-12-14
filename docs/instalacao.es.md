@@ -51,7 +51,7 @@ Los hooks leen la clave de la variable de entorno `KNOWLEDGE_MCP_TOKEN` (nunca d
 
 ### Computadora nueva: pestaña Instalación del panel
 
-En una computadora nueva basta con instalar Claude Code, Codex, Antigravity y Node.js 22+. En la pestaña **Instalación** del panel, copia el pedido y pégalo en cualquiera de los tres. El agente te pide hacer clic en **Copiar clave**; la clave va solo al portapapeles, y el agente la guarda en la variable de usuario `KNOWLEDGE_MCP_TOKEN` sin mostrarla. Después descarga `install.mjs` de `/api/install/install.mjs` (con el Bearer) y ejecuta `node install.mjs --setup --url=<servidor>`, que:
+En una computadora nueva basta con instalar Claude Code, Codex, Antigravity y Node.js 22+. En la pestaña **Instalación** del panel, usa **Copiar petición** y pega el texto en cualquiera de los tres. El agente te pide hacer clic en **Copiar clave**; la clave va solo al portapapeles, y el agente la guarda en la variable de usuario `KNOWLEDGE_MCP_TOKEN` sin mostrarla. Después descarga `install.mjs` de `/api/install/install.mjs` (con el Bearer) y ejecuta `node install.mjs --setup --url=<servidor>`, que:
 
 - descarga los hooks y las reglas de la memoria del mismo servidor, en el idioma de `MEMORY_LANGUAGE`, en una carpeta temporal (la imagen de la API lleva `integrations/claude-code` por el contexto extra `integrations` del Compose);
 - conecta el MCP: Claude Code con `claude mcp add` en el ámbito del usuario, Codex con `url` y `bearer_token_env_var` en `config.toml`, Antigravity con `mcp-remote` en `mcp_config.json`;
@@ -69,8 +69,8 @@ panel → API Node (embeddings BGE-M3) → PostgreSQL + pgvector
    └──────────────────────────────────→ lecturas y copia de seguridad
 ```
 
-- `app/`: API REST y MCP, BGE-M3 local, vectores de 1024 dimensiones, búsqueda textual y vectorial unida por RRF, reranker (Claude Haiku con clave; si no, local) y curador diario. Detalles en [app/README.md](../app/README.md) (en portugués).
-- `dashboard/`: panel con las pantallas **Memorias**, **Salud**, **Backup** e **Instalación**. Detalles en [dashboard/README.md](../dashboard/README.md) (en portugués).
+- `app/`: API REST y MCP, BGE-M3 local, vectores de 1024 dimensiones, búsqueda textual y vectorial unida por RRF, reranker (Claude Haiku con clave; si no, local) y curador diario. Detalles en [app/README.es.md](../app/README.es.md).
+- `dashboard/`: panel con las pantallas **Memorias**, **Salud**, **Backup** e **Instalación**. Detalles en [dashboard/README.es.md](../dashboard/README.es.md).
 - `postgres-data`: volumen Docker con tus memorias. Es el estado persistente esencial.
 - `models-data`: caché Docker de los modelos; se puede descargar de nuevo.
 - El esquema se crea automáticamente al iniciar, solo añadiendo. Una instalación nueva empieza vacía.

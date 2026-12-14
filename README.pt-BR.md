@@ -30,7 +30,7 @@ Se preferir, abra esta pasta no Claude Code ou no Codex e peça: "Leia README.pt
 
 ## Conectar seus agentes
 
-Na aba **Instalação** do painel, copie o pedido e cole no Claude Code, no Codex ou no Antigravity. O agente conecta o MCP, instala os hooks e acrescenta as regras da memória, sem mostrar a chave na conversa. Também dá para rodar à mão: `node integrations/claude-code/install.mjs --setup`. Como funciona cada hook: [docs/instalacao.md](docs/instalacao.md#conectar-um-assistente-por-mcp).
+Na aba **Instalação** do painel, use **Copiar pedido** e cole o texto no Claude Code, no Codex ou no Antigravity. O agente conecta o MCP, instala os hooks e acrescenta as regras da memória, sem mostrar a chave na conversa. Também dá para rodar à mão: `node integrations/claude-code/install.mjs --setup`. Como funciona cada hook: [docs/instalacao.md](docs/instalacao.md#conectar-um-assistente-por-mcp).
 
 ## Idioma e fuso horário
 
@@ -44,7 +44,7 @@ Sem chave nenhuma, tudo funciona com modelos locais: a busca é reordenada pelo 
 
 Com a sua própria chave da Anthropic em `ANTHROPIC_API_KEY` no `.env`, o Claude Haiku reordena as buscas, escreve o contexto e as palavras-chave de cada memória, reescreve buscas fracas e divide memórias grandes no curador. A busca fica mais precisa, mas:
 
-- as chamadas são cobradas na sua conta da Anthropic (os padrões priorizam qualidade; para gastar menos, veja [app/README.md](app/README.md#claude-haiku-opcional));
+- as chamadas são cobradas na sua conta da Anthropic (os padrões priorizam qualidade; para gastar menos, veja [app/README.pt-BR.md](app/README.pt-BR.md#claude-haiku-opcional));
 - o texto das memórias consultadas ou curadas passa pela API da Anthropic. Os vetores continuam locais.
 
 ## Backup
@@ -61,7 +61,7 @@ Para acessar a mesma memória de vários computadores, instale num servidor Linu
 
 ## Desenvolvimento
 
-Testes: `npm ci` e `npm test` em `app/`; `npm ci`, `npx playwright install chromium firefox` e `npm test` em `dashboard/`. Antes de enviar uma mudança, rode `node scripts/verificar.mjs` e só envie com `PORTÃO ABERTO`. Detalhes técnicos: [app/README.md](app/README.md) e [dashboard/README.md](dashboard/README.md).
+Testes: `npm ci` e `npm test` em `app/`; `npm ci`, `npx playwright install chromium firefox` e `npm test` em `dashboard/`. Antes de enviar uma mudança, rode `node scripts/verificar.mjs` e só envie se ele terminar com `GATE OPEN`. Detalhes técnicos: [app/README.pt-BR.md](app/README.pt-BR.md) e [dashboard/README.pt-BR.md](dashboard/README.pt-BR.md).
 
 ## Licença
 

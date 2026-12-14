@@ -1,5 +1,7 @@
 # Hipocampo: servidor (API e MCP)
 
+[English](README.md) · **Português** · [Español](README.es.md)
+
 API REST e servidor MCP do Hipocampo, com embeddings locais BGE-M3.
 
 - sem OpenAI API para embeddings
@@ -94,7 +96,7 @@ sua conta da Anthropic:
   rodadas, e uma lista longa favorece quem aparece primeiro. O padrão
   é `RERANK_VOTES=3`: três chamadas em paralelo, cada uma lendo os candidatos numa
   ordem diferente, com a média das notas (Korikov et al., EMNLP 2025). O tempo fica
-  quase igual e o custo triplica; `RERANK_VOTES=1` volta a uma chamada (até 5). `RERANK_LLM_MODEL` troca o modelo só do reranker (por
+  quase igual e o custo triplica; `RERANK_VOTES=1` volta a uma chamada (o máximo é 5). `RERANK_LLM_MODEL` troca o modelo só do reranker (por
   exemplo `claude-sonnet-5-5`, cerca de 20 vezes mais caro); meça antes de mudar.
 - **Contexto dos trechos (Contextual Retrieval):** uma chamada por memória escreve uma
   frase que situa cada trecho na memória inteira. A frase entra no vetor e no índice
@@ -109,7 +111,7 @@ sua conta da Anthropic:
   refeito quando o texto muda. `KEY_EXPANSION=off` desliga; `/health` mostra
   `keysPending`.
 - **Reescrita da busca:** quando a melhor nota do reranker fica
-  abaixo de `QUERY_REWRITE_BELOW` (padrão 0,9), nada achado responde com clareza. O
+  abaixo de `QUERY_REWRITE_BELOW` (padrão 0,9), sinal de que nada achado responde com clareza, o
   Haiku escreve até 3 outras formas da pergunta (sinônimos e siglas, o conceito ou a
   ferramenta procurada e uma afirmação como a memória estaria escrita), os candidatos
   de cada uma se juntam aos primeiros e tudo é relido contra a pergunta original. A
@@ -122,7 +124,7 @@ sua conta da Anthropic:
   Os padrões priorizam qualidade, não custo. Para gastar menos, use `RERANK_VOTES=1`,
   `RERANK_CANDIDATES=15` ou `QUERY_REWRITE=off`, e meça na sua base com `npm run eval`.
   `timings.rewrites` e `timings.rewriteUsed` mostram o que aconteceu em cada busca.
-- **Curador:** usa o Haiku com esforço alto no lugar do LLM local. Divide uma memória
+- **Curador:** usa o Haiku com esforço alto no lugar de um LLM local (`CURATOR_LLM_URL`, opcional). Divide uma memória
   de cerca de 10 mil caracteres em cerca de 30 a 140 s, em vez de mais de 8 minutos, e
   trata até 40 memórias por noite. Quando a trava recusa, o Haiku recebe a lista do que
   faltou e tem uma segunda chance.
@@ -175,7 +177,7 @@ memórias que ficaram sem embedding (por exemplo, gravadas quando o modelo estav
 indisponível). Processa em lotes, prioriza importância, não altera `updated_at`
 e desiste de um registro editado durante o cálculo. A resposta informa
 `repaired`, `skipped` e `remaining`. O painel usa esse endpoint no botão
-**Gerar vetores agora**.
+**Gerar vetores faltantes**.
 
 ## Como a busca funciona
 
@@ -188,8 +190,8 @@ e desiste de um registro editado durante o cálculo. A resposta informa
 2. **Busca híbrida.** A consulta compara significado (vetor da pergunta contra os
    trechos e contra a memória inteira) e palavras (qualquer termo relevante, sem
    acento, com prefixos: "decisao" encontra "decisão" e "backups" encontra
-   "backup"). Cada memória é representada pelo seu melhor trecho, e as duas listas
-   são fundidas por Reciprocal Rank Fusion (k=60).
+   "backup"). Cada memória é representada pelo seu melhor trecho, e as listas (junto com
+   as palavras-chave do Haiku, quando existem) são fundidas por Reciprocal Rank Fusion (k=60).
 3. **Reranker.** Os melhores candidatos são relidos junto com a pergunta e
    ganham a ordem final. Com `ANTHROPIC_API_KEY`, quem relê é o Claude Haiku
    (25 candidatos, seção acima); sem a chave, um cross-encoder local
@@ -301,6 +303,8 @@ cliente a alterou durante o cálculo, refaz a leitura e tenta novamente (até tr
 tentativas). Conflitos persistentes retornam HTTP 409 na API REST. Alterações
 explícitas no mesmo campo continuam seguindo a última gravação bem-sucedida.
 
+### Pontuação e cache
+
 A busca combina os primeiros 100 candidatos semânticos e 100 textuais por
 Reciprocal Rank Fusion (k=60). Importância e atualização resolvem empates.
 `score` é uma pontuação de ranking RRF, não uma probabilidade nem percentual.
@@ -309,7 +313,7 @@ podem aparecer pela correspondência textual; o modelo continua necessário para
 calcular o vetor da consulta.
 
 `includeGlobal=false` exclui memórias globais quando não há filtro de projeto.
-Com projeto explícito, restringe a busca exatamente a esse projeto.
+Com projeto explícito, `includeGlobal=false` restringe a busca exatamente a esse projeto.
 Embeddings das últimas 128 consultas ficam em cache em memória; resultados de
 busca não são armazenados em cache. Falhas no carregamento do modelo permitem
 nova tentativa na próxima consulta. `/health` informa `modelReady`.

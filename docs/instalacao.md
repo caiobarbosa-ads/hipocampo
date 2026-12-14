@@ -51,7 +51,7 @@ Os hooks leem a chave da variável de ambiente `KNOWLEDGE_MCP_TOKEN` (nunca de a
 
 ### PC novo: aba Instalação do painel
 
-Num computador novo basta instalar o Claude Code, o Codex, o Antigravity e o Node.js 22+. Na aba **Instalação** do painel, copie o pedido e cole em qualquer um dos três. O agente pede para você clicar em **Copiar chave**; a chave vai só para a área de transferência, e ele a grava na variável `KNOWLEDGE_MCP_TOKEN` do usuário sem mostrá-la. Depois ele baixa `install.mjs` de `/api/install/install.mjs` (com o Bearer) e roda `node install.mjs --setup --url=<servidor>`, que:
+Num computador novo basta instalar o Claude Code, o Codex, o Antigravity e o Node.js 22+. Na aba **Instalação** do painel, use **Copiar pedido** e cole o texto em qualquer um dos três. O agente pede para você clicar em **Copiar chave**; a chave vai só para a área de transferência, e ele a grava na variável `KNOWLEDGE_MCP_TOKEN` do usuário sem mostrá-la. Depois ele baixa `install.mjs` de `/api/install/install.mjs` (com o Bearer) e roda `node install.mjs --setup --url=<servidor>`, que:
 
 - baixa os hooks e as regras da memória do mesmo servidor, no idioma de `MEMORY_LANGUAGE`, numa pasta temporária (a imagem da API leva `integrations/claude-code` pelo contexto extra `integrations` do Compose);
 - conecta o MCP: Claude Code por `claude mcp add` no escopo do usuário, Codex com `url` e `bearer_token_env_var` no `config.toml`, Antigravity com `mcp-remote` no `mcp_config.json`;
@@ -69,8 +69,8 @@ painel → API Node (embeddings BGE-M3) → PostgreSQL + pgvector
    └─────────────────────────────────→ leituras e backup
 ```
 
-- `app/`: API REST e MCP, BGE-M3 local, vetores de 1024 dimensões, busca textual e vetorial por RRF, reranker (Claude Haiku 5.5 com chave, senão local) e curador diário. Detalhes em [app/README.md](../app/README.md).
-- `dashboard/`: painel com as telas **Memórias**, **Saúde**, **Backup** e **Instalação**. Detalhes em [dashboard/README.md](../dashboard/README.md).
+- `app/`: API REST e MCP, BGE-M3 local, vetores de 1024 dimensões, busca textual e vetorial por RRF, reranker (Claude Haiku 5.5 com chave, senão local) e curador diário. Detalhes em [app/README.pt-BR.md](../app/README.pt-BR.md).
+- `dashboard/`: painel com as telas **Memórias**, **Saúde**, **Backup** e **Instalação**. Detalhes em [dashboard/README.pt-BR.md](../dashboard/README.pt-BR.md).
 - `postgres-data`: volume Docker com suas memórias. É o estado persistente essencial.
 - `models-data`: cache Docker dos modelos; pode ser baixado novamente.
 - O schema é criado automaticamente na inicialização, só por acréscimo. Uma instalação nova começa vazia.
