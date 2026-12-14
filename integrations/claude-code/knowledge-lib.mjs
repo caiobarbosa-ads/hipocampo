@@ -6,6 +6,7 @@
 // the hook command, for clients without an env block).
 // Project slug: a ".knowledge-project" file at the repository root (one line), else KNOWLEDGE_PROJECT,
 // else the repository folder name.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -78,8 +79,10 @@ export function readSession(id) {
   try { return JSON.parse(fs.readFileSync(sessionPath(id), "utf8")); } catch { return {}; }
 }
 export function writeSession(id, data) {
-  try { fs.writeFileSync(sessionPath(id), JSON.stringify(data)); } catch { /* best effort */ }
+  try { fs.writeFileSync(sessionPath(id), JSON.stringify(data), { mode: 0o600 }); } catch { /* best effort */ }
 }
+// The temp folder can be shared with other users: keep a fingerprint of the prompt, never its text.
+export const promptPrint = (prompt) => crypto.createHash("sha256").update(prompt).digest("hex").slice(0, 16);
 
 export function output(event, context) {
   if (!context) return;
@@ -120,7 +123,9 @@ export function sessionWork(lines) {
       const text = typeof call.input === "string" ? call.input : JSON.stringify(call.input ?? {});
       if (EDITS.includes(name) || (name === "exec" && /\bapply_patch\b/.test(text))) changed = true;
       if (SHELLS.includes(name) && /\bgit\s+(commit|push)\b/.test(text)) changed = true;
-      if ((name.endsWith("knowledge_state") || /knowledge_state/.test(text)) && /content\\?"?\s*:/.test(text)) saved = true;
+      // Codex and Antigravity name the tool inside the call's text; a file being written may only mention it.
+      const stateCall = name.endsWith("knowledge_state") || (!EDITS.includes(name) && /knowledge_state/.test(text));
+      if (stateCall && /content\\?"?\s*:/.test(text)) saved = true;
     }
   }
   return { changed, saved };

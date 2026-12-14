@@ -158,7 +158,8 @@ for (const m of memories) {
   );
 }
 const indexer = createChunkIndexer({ pool: db, embed });
-const indexed = await indexer.indexPending({ limit: 200 });
+let indexed;
+do indexed = await indexer.indexPending({ limit: 200 }); while (indexed.remaining > 0 && indexed.indexed > 0);
 const { rows: [chunkStats] } = await db.query("SELECT count(*)::int AS chunks, max(chunk_index) + 1 AS largest FROM knowledge_chunks");
 console.log(`Trechos: ${chunkStats.chunks} (até ${chunkStats.largest} por memória); pendentes ${indexed.remaining}.`);
 if (cacheDirty && args.cache) fs.writeFileSync(args.cache, JSON.stringify(vectorCache));

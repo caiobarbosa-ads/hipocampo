@@ -20,7 +20,7 @@ PG=$(cd "$ROOT" && docker compose -f "${COMPOSE_FILE:-compose.prod.yaml}" ps -q 
 mkdir -p "$DIR"
 chmod 700 "$DIR"
 # Same time zone as the dashboard's file names: TZ from .env, UTC without it.
-ZONE=$(sed -n 's/^TZ=//p' "$ROOT/.env" 2>/dev/null | tail -n 1 || true)
+ZONE=$(sed -n 's/^TZ=//p' "$ROOT/.env" 2>/dev/null | tail -n 1 | tr -d '\r' || true)
 NAME="hipocampo_$(TZ=${ZONE:-UTC} date +%Y%m%d_%H%M%S).dump"
 TMP="$DIR/.$NAME.part"
 trap 'rm -f "$TMP"' EXIT
