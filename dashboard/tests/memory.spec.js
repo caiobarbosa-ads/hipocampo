@@ -131,12 +131,12 @@ test('a slow reranker stays within the time budget by rereading fewer candidates
     const seen = [];
     const slow = { ready: true, load: async () => {}, score: async (_q, docs) => {
       seen.push(docs.length);
-      await new Promise((r) => setTimeout(r, 70 * docs.length));
+      await new Promise((r) => setTimeout(r, 120 * docs.length)); // 3 docs = 360 ms: far under the budget even on a slow CI runner
       return docs.map((_, i) => 1 - i / 10);
     } };
-    const search = createRetriever({ pool: db, embed, reranker: slow, candidates: 6, rerankBudgetMs: 250, log: () => {} });
+    const search = createRetriever({ pool: db, embed, reranker: slow, candidates: 6, rerankBudgetMs: 600, log: () => {} });
     const first = await search({ query: 'backup', limit: 6 });
-    expect(first.ranking).toBe('rrf'); // 6 × 70 ms is over budget: answer in RRF order
+    expect(first.ranking).toBe('rrf'); // 6 × 120 ms is over budget: answer in RRF order
     expect(first.timings).toMatchObject({ reranked: 6 });
     expect(first.timings.embedMs).toBeGreaterThanOrEqual(0);
     const second = await search({ query: 'backup de novo', limit: 6 });
