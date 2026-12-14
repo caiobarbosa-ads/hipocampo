@@ -61,7 +61,7 @@ if (docker.status !== 0) {
   process.stdout.write('\n== Compose: docker não encontrado, NÃO verificado\n');
   naoVerificado.push('compose (sem docker)');
 } else {
-  const env = { ...process.env, POSTGRES_PASSWORD: 'x', DATABASE_URL: 'x', MCP_API_KEY: 'x', DASHBOARD_PASSWORD: 'x' };
+  const env = { ...process.env, POSTGRES_PASSWORD: 'x', HIPOCAMPO_DB_PASSWORD: 'x', DATABASE_URL: 'x', MCP_API_KEY: 'x', DASHBOARD_PASSWORD: 'x' };
   for (const f of ['compose.yaml', 'compose.local.yaml', 'compose.prod.yaml']) {
     rodar(`Compose ${f}`, 'docker', ['compose', '-f', f, 'config', '-q'], { env });
   }

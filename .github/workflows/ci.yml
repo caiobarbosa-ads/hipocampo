@@ -40,7 +40,7 @@ jobs:
       - name: Create .env (fresh secrets, never printed)
         run: |
           node scripts/configure.mjs --language=en
-          for k in POSTGRES_PASSWORD MCP_API_KEY DASHBOARD_PASSWORD; do
+          for k in POSTGRES_PASSWORD HIPOCAMPO_DB_PASSWORD MCP_API_KEY DASHBOARD_PASSWORD; do
             echo "::add-mask::$(grep "^$k=" .env | cut -d= -f2-)"
           done
           grep -q '^TZ=.\+' .env
@@ -63,6 +63,16 @@ jobs:
 
       - name: End-to-end smoke test
         run: node scripts/smoke.mjs --yes-replace-database
+
+      # The restore above ran as this user: it owns the data but cannot run server programs.
+      - name: The app's database user is not a superuser
+        run: |
+          grep -q '^DATABASE_URL=postgresql://hipocampo:' .env
+          pg="docker compose -f compose.local.yaml exec -T postgres psql -U hipocampo -d knowledge -tA"
+          [ "$($pg -c 'SELECT rolsuper FROM pg_roles WHERE rolname = current_user')" = "f" ]
+          [ "$($pg -c 'SELECT count(*) > 0 FROM knowledge_entries')" = "t" ]
+          if $pg -c "COPY (SELECT 1) TO PROGRAM 'true'" 2>/tmp/copy.err; then exit 1; fi
+          grep -q 'permission denied\|must be superuser\|pg_execute_server_program' /tmp/copy.err
 
       - name: The model cache survives as the unprivileged user
         run: docker compose -f compose.local.yaml exec -T app sh -c 'test -w /data/models && ls /data/models | head'

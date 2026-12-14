@@ -10,11 +10,11 @@ Only the latest version on the `main` branch receives security fixes.
 
 ## How an installation is protected
 
-- Every installation creates its own secrets (`node scripts/configure.mjs`): database password, API key and dashboard password, 64 random hexadecimal characters each. Nothing is shared between installations and the repository holds no credentials.
+- Every installation creates its own secrets (`node scripts/configure.mjs`): database passwords, API key and dashboard password, 64 random hexadecimal characters each. Nothing is shared between installations and the repository holds no credentials.
 - The API and the MCP endpoint require `Authorization: Bearer <MCP_API_KEY>`, compared in constant time. Only `/health` answers without the key, and then only says whether the service and the database are up.
 - The dashboard uses a signed session cookie (HttpOnly, SameSite, valid for 12 hours, `Secure` when `DASHBOARD_COOKIE_SECURE=true`), refuses writes coming from other sites and limits wrong passwords per address and in total.
 - The dashboard sends a strict Content Security Policy and loads no external scripts, fonts or images.
-- `compose.local.yaml` and `compose.prod.yaml` publish the app and the dashboard only on `127.0.0.1`; PostgreSQL publishes no port. The app and dashboard containers run as an unprivileged user.
+- `compose.local.yaml` and `compose.prod.yaml` publish the app and the dashboard only on `127.0.0.1`; PostgreSQL publishes no port. The app and dashboard containers run as an unprivileged user, and connect to the database as `hipocampo`, which owns the Hipocampo data but is not a superuser (`deploy/postgres-init.sh`).
 - Memories are sent outside your server only if you set `ANTHROPIC_API_KEY`: then the Claude Haiku model reads them to rerank, index and curate. Without the key everything runs locally.
 
 ## Recommendations
@@ -24,7 +24,7 @@ Only the latest version on the `main` branch receives security fixes.
 - Never store passwords, tokens or keys in memories: agents read memories back into their context.
 - To change a key, edit `.env`, run the deploy again and update the clients (`MCP_API_KEY` in each agent, the dashboard password in your password manager).
 - Export a backup from the dashboard (Backup > Export) regularly and keep it somewhere safe: it contains every memory.
-- Restore only backups you exported yourself. A backup file also carries database commands, which run with the database user's permissions.
+- Restore only backups you exported yourself. A backup file also carries database commands, which run with the permissions of the `hipocampo` database user: they can change your memories, but cannot run programs or read files on the server.
 
 ## Português
 

@@ -86,7 +86,7 @@ A copy on the same server does not survive losing the server. Move the `backups/
 Restoring from the command line into an empty database:
 
 ```sh
-docker exec -i $(docker compose -f compose.prod.yaml ps -q postgres) pg_restore -U postgres -d knowledge --no-owner < file.dump
+docker exec -i $(docker compose -f compose.prod.yaml ps -q postgres) pg_restore -U hipocampo -d knowledge --no-owner --no-privileges --no-comments < file.dump
 ```
 
 ## Security

@@ -9,7 +9,7 @@ import { sampleShot } from "./sample-shot.js";
 let csp = [];
 test.beforeEach(() => { csp = []; });
 test.afterEach(() => expect(csp).toEqual([]));
-import { backupFileName, pgEnv, inspectDump, parseArchiveList, entryCounter } from "../src/backup.js";
+import { backupFileName, pgEnv, inspectDump, parseArchiveList, entryCounter, restoreList } from "../src/backup.js";
 
 // The Backup screen against mocked endpoints; the real export/restore was tested by hand on a
 // throwaway database (never production), see docs/producao.md.
@@ -134,6 +134,26 @@ test("backup helpers: file name like deploy/backup.sh, libpq env from the URL, n
   await fs.writeFile(file, "not a dump");
   await expect(inspectDump(file)).rejects.toThrow("não é um backup do PostgreSQL");
   await fs.rm(dir, { recursive: true, force: true });
+});
+
+// The restore keeps the public schema and pgvector in place: a non-superuser owner cannot
+// recreate the extension or comment on it, so their entries are commented out of the list.
+test("backup helpers: the restore list skips the public schema and pgvector, nothing else", () => {
+  const list = [
+    "; Archive created at 2026-12-14 10:00:00 UTC",
+    "6; 2615 2200 SCHEMA - public pg_database_owner",
+    "4200; 0 0 COMMENT - SCHEMA public pg_database_owner",
+    "2; 3079 16385 EXTENSION - vector ",
+    "4201; 0 0 COMMENT - EXTENSION vector ",
+    "220; 1259 16400 TABLE public knowledge_entries hipocampo",
+    "221; 1259 16401 TABLE public vector_notes hipocampo",
+    "3500; 0 16400 TABLE DATA public knowledge_entries hipocampo",
+  ].join("\n");
+  expect(restoreList(list).split("\n").filter((l) => !l.startsWith(";"))).toEqual([
+    "220; 1259 16400 TABLE public knowledge_entries hipocampo",
+    "221; 1259 16401 TABLE public vector_notes hipocampo",
+    "3500; 0 16400 TABLE DATA public knowledge_entries hipocampo",
+  ]);
 });
 
 // Header and COPY lines in the shape pg_restore 17 printed for the real dump on 26/11/2026.

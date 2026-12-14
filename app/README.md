@@ -322,7 +322,7 @@ na base real deve ser avaliada com consultas e resultados esperados do projeto.
 
 ```env
 PORT=3000
-DATABASE_URL=postgresql://postgres:SUA_SENHA@postgres:5432/knowledge
+DATABASE_URL=postgresql://hipocampo:SUA_SENHA@postgres:5432/knowledge
 MCP_API_KEY=SUA_CHAVE
 EMBEDDING_MODEL=Xenova/bge-m3
 EMBEDDING_DTYPE=q8
