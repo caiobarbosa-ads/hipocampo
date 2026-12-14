@@ -171,7 +171,7 @@ export function createChunkIndexer({ pool, embed, contextualize = null, log = co
         if ((await indexEntry(id)).indexed) indexed++;
       } catch (error) {
         failed++;
-        console.error(`Falha ao indexar trechos de ${id}:`, error instanceof Error ? error.message : error);
+        console.error(`Could not index the passages of ${id}:`, error instanceof Error ? error.message : error);
       }
     }
     return { indexed, failed, remaining: await pendingCount() };

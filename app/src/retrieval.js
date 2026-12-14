@@ -39,7 +39,7 @@ export function createRetriever({ pool, embed, reranker = null, candidates = 8, 
       const scores = budget > 0
         ? await Promise.race([
             scoring,
-            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`reranker passou de ${budget} ms`)), budget); }),
+            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`reranker took over ${budget} ms`)), budget); }),
           ]).finally(() => clearTimeout(timer))
         : await scoring;
       if (learn) learnCost((performance.now() - started) / rows.length);

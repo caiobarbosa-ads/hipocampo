@@ -82,7 +82,7 @@ export function createKeyIndexer({ pool, embed, expand, log = console.error }) {
         if ((await indexEntry(id)).indexed) indexed++;
       } catch (error) {
         failed++;
-        log(`Palavras-chave de ${id} ficaram pendentes:`, error instanceof Error ? error.message : error);
+        log(`Keywords of ${id} left pending:`, error instanceof Error ? error.message : error);
       }
     }
     return { indexed, failed, remaining: await pendingCount() };

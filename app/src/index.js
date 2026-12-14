@@ -183,9 +183,9 @@ let chunkQueue = Promise.resolve();
 function queueChunks(id) {
   chunkQueue = chunkQueue
     .then(() => chunks.indexEntry(id, { onlyIfStale: true }))
-    .catch(error => console.error(`Trechos de ${id} ficaram pendentes:`, error instanceof Error ? error.message : error))
+    .catch(error => console.error(`Passages of ${id} left pending:`, error instanceof Error ? error.message : error))
     .then(() => keys?.indexEntry(id, { onlyIfStale: true }))
-    .catch(error => console.error(`Palavras-chave de ${id} ficaram pendentes:`, error instanceof Error ? error.message : error));
+    .catch(error => console.error(`Keywords of ${id} left pending:`, error instanceof Error ? error.message : error));
   return chunkQueue;
 }
 const reranker = RERANKER_MODE === "haiku" ? createHaikuReranker({ haiku, model: RERANK_LLM_MODEL, votes: RERANK_VOTES, effort: process.env.RERANK_EFFORT || "medium" })
