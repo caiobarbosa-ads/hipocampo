@@ -109,6 +109,18 @@ const foreign = await json(`${DASH}/dashboard/api/backup/export`, { method: "POS
 check(foreign.status === 403, "a write from another site is refused");
 
 step("Backup export and restore");
+if (COMPOSE) {
+  // Enough rows (each carries a 1024-number vector) that pg_restore's output no longer fits in the
+  // pipe buffers: a restore that fails halfway must still stop pg_restore instead of leaving it blocked.
+  for (let i = 1; i <= 24; i++) {
+    const r = await post(`${APP}/api/knowledge`, {
+      project: "smoke-test", type: "fato", decision: "create", title: `Smoke test: filler memory number ${i}`,
+      content: `Fictional filler memory ${i} written by scripts/smoke.mjs on ${stamp} so the backup is large; lighthouse number ${i * 7}.`,
+    }, KEY, 10 * 60000);
+    if (!r.body.id) check(false, `filler memory ${i} written`);
+  }
+  check(true, "24 filler memories written so the backup is large");
+}
 const dump = await fetch(`${DASH}/dashboard/api/backup/export`, { method: "POST", headers: session, signal: AbortSignal.timeout(600000) });
 const bytes = Buffer.from(await dump.arrayBuffer());
 check(dump.status === 200 && bytes.subarray(0, 5).toString() === "PGDMP", `backup exported (${bytes.length} bytes)`);
@@ -142,5 +154,23 @@ const restored = await post(`${DASH}/dashboard/api/backup/restore`, { token: val
 check(restored.status === 200 && restored.body.ok, `backup restored in ${restored.body.seconds} s`);
 check((await json(`${APP}/api/knowledge/${kept.body.id}`, { headers: KEY })).status === 200, "the memory from before the backup is back");
 check((await json(`${APP}/api/knowledge/${later.body.id}`, { headers: KEY })).status === 404, "the memory written after the backup is gone");
+
+if (COMPOSE) {
+  step("Database connection dropped");
+  // The search leaves idle connections in the app's pool; restarting PostgreSQL kills them.
+  const docker = (...args) => spawnSync("docker", ["compose", "-f", COMPOSE, ...args], { encoding: "utf8" });
+  const restarts = () => spawnSync("docker", ["inspect", "-f", "{{.RestartCount}} {{.State.StartedAt}}", docker("ps", "-q", "app").stdout.trim()], { encoding: "utf8" }).stdout.trim();
+  await post(`${APP}/api/search`, { query: "lighthouse door paint", project: "smoke-test" }, KEY, 120000);
+  const before = restarts();
+  check(docker("restart", "postgres").status === 0, "PostgreSQL restarted");
+  let health = {};
+  for (let i = 0; i < 30 && health.body?.ok !== true; i++) {
+    await new Promise((res) => setTimeout(res, 2000));
+    health = await json(`${APP}/health`).catch(() => ({}));
+  }
+  check(health.body?.ok === true, "the app answers again after the database came back");
+  check(restarts() === before, `the app did not crash when its connections dropped (${before} -> ${restarts()})`);
+  check((await json(`${APP}/api/knowledge/${kept.body.id}`, { headers: KEY })).status === 200, "the app reads memories again");
+}
 
 console.log("\nSMOKE TEST PASSED");
