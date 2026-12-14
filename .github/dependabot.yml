@@ -9,6 +9,10 @@ updates:
     directory: /app
     schedule:
       interval: monthly
+    groups:
+      # pglite-pgvector requires one exact pglite version: they only update together.
+      pglite:
+        patterns: ["@electric-sql/pglite*"]
     ignore:
       # Pinned: other versions change the BGE-M3 vectors (see AGENTS.md); update by hand after comparing vectors.
       - dependency-name: onnxruntime-node
@@ -17,3 +21,7 @@ updates:
     directory: /dashboard
     schedule:
       interval: monthly
+    groups:
+      # pglite-pgvector requires one exact pglite version: they only update together.
+      pglite:
+        patterns: ["@electric-sql/pglite*"]
