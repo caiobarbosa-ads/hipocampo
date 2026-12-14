@@ -280,7 +280,7 @@ export function createCurator({
 
   async function load(id) {
     const { rows } = await pool.query(
-      "SELECT id, project, type, title, content, summary, tags, importance, source, metadata, status, updated_at::text AS revision FROM knowledge_entries WHERE id = $1", [id],
+      "SELECT id, project, type, title, content, summary, tags, importance, source, metadata, status, updated_at FROM knowledge_entries WHERE id = $1", [id],
     );
     return rows[0];
   }
@@ -310,7 +310,7 @@ export function createCurator({
     if (result.problems) return result;
     const metadata = { ...(e.metadata || {}), curador: { corrigiu: "palavras grudadas", em: new Date().toISOString() } };
     if (result.code.length) metadata.nomes_de_codigo = [...new Set([...known, ...result.code])];
-    await updateKnowledge(e.id, { content: result.content, metadata }, { expectedRevision: e.revision });
+    await updateKnowledge(e.id, { content: result.content, metadata }, { expectedUpdatedAt: e.updated_at });
     return result.real.length ? say("curator.separated_words") : say("curator.marked_code", { names: result.code.join(", ") });
   };
 
@@ -324,7 +324,7 @@ export function createCurator({
     let { out, problems } = await attempt();
     if (problems.length) ({ out, problems } = await attempt(retryNote(problems)));
     if (problems.length) return { problems };
-    await updateKnowledge(e.id, { content: clean(out.content), metadata: { ...(e.metadata || {}), curador: { corrigiu: "frases que envelhecem", em: new Date().toISOString() } } }, { expectedRevision: e.revision });
+    await updateKnowledge(e.id, { content: clean(out.content), metadata: { ...(e.metadata || {}), curador: { corrigiu: "frases que envelhecem", em: new Date().toISOString() } } }, { expectedUpdatedAt: e.updated_at });
     await appendState(e.project, (out.andamento || []).map(clean).filter(Boolean), e.title);
     return say("curator.moved_progress");
   };
@@ -344,7 +344,7 @@ export function createCurator({
     if (problems.length) ({ parts, problems } = await attempt(retryNote(problems)));
     if (problems.length) return { problems };
     // The model took a while; if someone edited the memory meanwhile, the parts are out of date.
-    if ((await load(e.id))?.revision !== e.revision) throw new Error(msg("error.edit_conflict"));
+    if ((await load(e.id))?.updated_at?.getTime() !== e.updated_at.getTime()) throw new Error(msg("error.edit_conflict"));
     const ids = [];
     for (const p of parts) {
       const created = await memory.write({

@@ -94,3 +94,17 @@ test("the curator never overwrites an edit made while the model was thinking", {
   assert.equal(after.content, edited);
   assert.equal(result.actions.filter((a) => a.id === row.id && a.code === "curator.moved_progress").length, 0);
 });
+
+test("a save based on an old copy of the memory is refused instead of erasing the newer text", { skip }, async () => {
+  const { db, updateKnowledge, fact } = await setup();
+  const row = await fact("Porta do painel");
+  // The dashboard sends updated_at as JSON gives it: an ISO text in milliseconds.
+  const seen = new Date(row.updated_at).toISOString();
+  await updateKnowledge(row.id, { content: "Primeira pessoa: o painel usa a porta 4000 desde 14/12/2026." }, { expectedUpdatedAt: seen });
+  await assert.rejects(
+    updateKnowledge(row.id, { content: "Segunda pessoa: o painel usa a porta 5000 desde 14/12/2026." }, { expectedUpdatedAt: seen }),
+    (error) => error.status === 409,
+  );
+  const { rows: [after] } = await db.query("SELECT content FROM knowledge_entries WHERE id = $1", [row.id]);
+  assert.match(after.content, /Primeira pessoa/);
+});

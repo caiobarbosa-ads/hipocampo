@@ -668,8 +668,9 @@ app.get("/api/knowledge/:id/related", auth, async (req, res) => {
 
 app.patch("/api/knowledge/:id", auth, async (req, res) => {
   try {
-    const patch = z.object(PATCH_SCHEMA).parse(req.body);
-    const row = await updateKnowledge(req.params.id, patchInput(patch));
+    // expectedUpdatedAt: the dashboard refuses to overwrite an edit saved by someone else meanwhile.
+    const { expectedUpdatedAt, ...patch } = z.object({ ...PATCH_SCHEMA, expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() }).parse(req.body);
+    const row = await updateKnowledge(req.params.id, patchInput(patch), { expectedUpdatedAt });
     if (!row) return res.status(404).json({ error: "not_found" });
     res.json(row);
   } catch (error) {
