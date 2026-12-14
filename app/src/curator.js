@@ -280,14 +280,15 @@ export function createCurator({
 
   async function load(id) {
     const { rows } = await pool.query(
-      "SELECT id, project, type, title, content, summary, tags, importance, source, metadata, status FROM knowledge_entries WHERE id = $1", [id],
+      "SELECT id, project, type, title, content, summary, tags, importance, source, metadata, status, updated_at::text AS revision FROM knowledge_entries WHERE id = $1", [id],
     );
     return rows[0];
   }
 
   async function markFailed(entry, reason) {
-    const metadata = { ...(entry.metadata || {}), curador: { falhou_em: new Date().toISOString(), motivo: reason.slice(0, 300) } };
-    await pool.query("UPDATE knowledge_entries SET metadata = $2::jsonb WHERE id = $1", [entry.id, JSON.stringify(metadata)]);
+    // Merged in the database, so an edit made meanwhile keeps its own metadata.
+    const curador = { falhou_em: new Date().toISOString(), motivo: reason.slice(0, 300) };
+    await pool.query("UPDATE knowledge_entries SET metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('curador', $2::jsonb) WHERE id = $1", [entry.id, JSON.stringify(curador)]);
   }
 
   async function appendState(project, lines, source) {
@@ -309,7 +310,7 @@ export function createCurator({
     if (result.problems) return result;
     const metadata = { ...(e.metadata || {}), curador: { corrigiu: "palavras grudadas", em: new Date().toISOString() } };
     if (result.code.length) metadata.nomes_de_codigo = [...new Set([...known, ...result.code])];
-    await updateKnowledge(e.id, { content: result.content, metadata });
+    await updateKnowledge(e.id, { content: result.content, metadata }, { expectedRevision: e.revision });
     return result.real.length ? say("curator.separated_words") : say("curator.marked_code", { names: result.code.join(", ") });
   };
 
@@ -323,7 +324,7 @@ export function createCurator({
     let { out, problems } = await attempt();
     if (problems.length) ({ out, problems } = await attempt(retryNote(problems)));
     if (problems.length) return { problems };
-    await updateKnowledge(e.id, { content: clean(out.content), metadata: { ...(e.metadata || {}), curador: { corrigiu: "frases que envelhecem", em: new Date().toISOString() } } });
+    await updateKnowledge(e.id, { content: clean(out.content), metadata: { ...(e.metadata || {}), curador: { corrigiu: "frases que envelhecem", em: new Date().toISOString() } } }, { expectedRevision: e.revision });
     await appendState(e.project, (out.andamento || []).map(clean).filter(Boolean), e.title);
     return say("curator.moved_progress");
   };
@@ -342,6 +343,8 @@ export function createCurator({
     let { parts, problems } = await attempt();
     if (problems.length) ({ parts, problems } = await attempt(retryNote(problems)));
     if (problems.length) return { problems };
+    // The model took a while; if someone edited the memory meanwhile, the parts are out of date.
+    if ((await load(e.id))?.revision !== e.revision) throw new Error(msg("error.edit_conflict"));
     const ids = [];
     for (const p of parts) {
       const created = await memory.write({

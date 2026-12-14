@@ -103,6 +103,8 @@ const pool = new Pool({
   max: 10,
   idleTimeoutMillis: 30000
 });
+// An idle connection dropped by PostgreSQL (restart, network) must not crash the whole app.
+pool.on("error", (error) => console.error("PostgreSQL (idle connection):", error.message));
 
 const embedder = createEmbedder({ model: EMBEDDING_MODEL, dtype: EMBEDDING_DTYPE, dimensions: EMBEDDING_DIM });
 const embed = embedder.embed;

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { publicColumns } from "./update.js";
+import { publicColumns, checkDates } from "./update.js";
 import {
   TYPES, TYPE_NAMES, EPISODE_DAYS, normalizeType, isLegacyType, lintMemory, deriveSummary, normalizeTags, conflictingFacts,
   citesEachOther, LENGTH_SPLIT, projectSlug, similarProjects,
@@ -40,6 +40,7 @@ export function createMemory({
       valid_from: input.validFrom || null,
       expires_at: input.expiresAt || (type === "episodio" ? new Date(Date.now() + EPISODE_DAYS * DAY).toISOString() : null),
     };
+    checkDates(fields);
     const problems = lintMemory({ ...fields, summary: input.summary });
     const errors = problems.filter((p) => p.level === "error");
     if (errors.length) throw new MemoryError(errors.map((p) => p.message).join(" "), 422, { problems });
@@ -88,11 +89,29 @@ export function createMemory({
     status: input.status, importance: input.importance, source: input.source, metadata: input.metadata,
   });
 
+  // One state per project: saves of the same project's state wait for each other.
+  // shortcut: an in-process queue, enough for the single app container; several app replicas would need a database lock.
+  const queues = new Map();
+  function oneAtATime(key, fn) {
+    const run = (queues.get(key) || Promise.resolve()).then(fn, fn);
+    const tail = run.catch(() => {});
+    queues.set(key, tail);
+    tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });
+    return run;
+  }
+
   // decision: undefined (ask when needed) | "create" | "noop" | "update:<id>" | "supersede:<id>".
-  async function write(input, { requireDecision = true } = {}) {
+  async function write(input, options) {
+    if (normalizeType(input.type) === "estado" && !String(input.decision || "").trim())
+      return oneAtATime(slug(input.project) || "global", () => writeNow(input, options));
+    return writeNow(input, options);
+  }
+
+  async function writeNow(input, { requireDecision = true } = {}) {
     const { fields, warnings } = prepare(input);
     const decision = String(input.decision || "").trim();
-    const [verb, target] = decision.split(":");
+    const [verb, rawTarget] = decision.split(":");
+    const target = rawTarget?.toLowerCase();
     if (decision && !["create", "noop", "update", "supersede"].includes(verb))
       throw new MemoryError(msg("write.bad_decision"));
     if ((verb === "update" || verb === "supersede") && !/^[0-9a-f-]{36}$/i.test(target || ""))
@@ -128,6 +147,11 @@ export function createMemory({
         return { action: "updated", ...row, warnings };
       }
     }
+    if (verb === "supersede") {
+      // Check the target before saving, so a wrong id does not leave a stray new memory behind.
+      const { rows } = await pool.query("SELECT id FROM knowledge_entries WHERE id = $1", [target]);
+      if (!rows[0]) throw new MemoryError(msg("error.not_found"), 404);
+    }
     const closest = near[0];
     if (!decision && requireDecision && closest && closest.similarity >= decisionSimilarity) {
       return {
@@ -150,8 +174,12 @@ export function createMemory({
   }
 
   // The project's single "where we are" record, overwritten at the end of each session.
-  async function state({ project, content, title, summary }) {
-    const name = slug(project) || "global";
+  async function state(input) {
+    const name = slug(input.project) || "global";
+    return input.content === undefined ? stateNow(input, name) : oneAtATime(name, () => stateNow(input, name));
+  }
+
+  async function stateNow({ content, title, summary }, name) {
     const { rows } = await pool.query(
       `SELECT ${publicColumns} FROM knowledge_entries WHERE project = $1 AND type = 'estado' AND status = 'active'
        ORDER BY updated_at DESC LIMIT 1`, [name],

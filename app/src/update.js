@@ -4,9 +4,26 @@ const columns = ['project', 'type', 'title', 'content', 'status', 'importance', 
 const casts = { metadata: '::jsonb', tags: '::text[]', valid_from: '::date', expires_at: '::timestamptz' };
 export const publicColumns = 'id, project, type, title, content, status, importance, source, metadata, summary, tags, valid_from, verified_at, expires_at, superseded_by, created_at, updated_at';
 
+// Only YYYY-MM-DD (and full ISO times for expiry): a local format like 01/12/2026 is read
+// month-first or day-first depending on the database's DateStyle.
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (value) => DAY_RE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
+const isMoment = (value) => isDay(String(value).slice(0, 10))
+  && /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)
+  && !Number.isNaN(Date.parse(value));
+export function checkDates({ valid_from, expires_at }) {
+  const bad = (valid_from && !isDay(valid_from)) ? valid_from : (expires_at && !isMoment(expires_at)) ? expires_at : null;
+  if (bad === null) return;
+  const error = new Error(msg('error.bad_date', { value: bad }));
+  error.status = 400;
+  throw error;
+}
+
 // Keep the public REST/MCP result stable; revision/embedding state stay internal.
+// expectedRevision (updated_at as text): refuse when the memory changed since the caller read it.
 export function createKnowledgeUpdater({ pool, embed }) {
-  return async function updateKnowledge(id, patch) {
+  return async function updateKnowledge(id, patch, { expectedRevision } = {}) {
+    checkDates(patch);
     const changed = columns.filter(key => patch[key] !== undefined && patch[key] !== null);
     for (let attempt = 0; attempt < 3; attempt++) {
       const { rows } = await pool.query(
@@ -16,6 +33,7 @@ export function createKnowledgeUpdater({ pool, embed }) {
       );
       const current = rows[0];
       if (!current) return null;
+      if (expectedRevision && current.revision !== expectedRevision) break;
       if (!changed.length && !patch.verified) {
         const { has_embedding, revision, ...record } = current;
         return record;
@@ -88,6 +106,9 @@ export function createVectorRepair({ pool, embed }) {
 // but stays readable, and readers of either record can follow the link.
 export function createSupersede({ pool }) {
   return async function supersede(id, supersededBy) {
+    // Postgres prints ids in lower case; an id typed in capitals must still match.
+    id = String(id).toLowerCase();
+    supersededBy = String(supersededBy).toLowerCase();
     if (id === supersededBy) {
       const error = new Error(msg('error.self_supersede'));
       error.status = 400;
