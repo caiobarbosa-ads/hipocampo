@@ -247,12 +247,13 @@ kbd,
 .as-btn-link:hover {
   text-decoration: underline;
 }
+/* White text needs 4.5:1: the state red itself gives 3.9:1, so the button uses it darkened (5.5:1). */
 .as-btn-danger {
-  background: var(--danger);
+  background: color-mix(in srgb, var(--danger), black 18%);
   color: var(--white);
 }
 .as-btn-danger:hover:not(:disabled) {
-  opacity: 0.88;
+  background: color-mix(in srgb, var(--danger), black 28%);
 }
 .as-btn:disabled {
   opacity: 0.4;
