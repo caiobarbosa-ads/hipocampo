@@ -6,6 +6,12 @@
 
 Long-term memory for AI agents. Claude Code, Codex and Antigravity write to and search the same memory over MCP, so they can pick up work across sessions and across agents. It runs on your computer or your server, and the memories stay with you.
 
+![The Memories screen with a memory open](docs/img/en-memory.png)
+
+![The Health screen: 28 active memories, all in order](docs/img/en-health.png)
+
+*Screenshots taken by CI on a fresh install, with fictional memories.*
+
 ## What's inside
 
 - **MCP server and API** (`app/`): stores memories in PostgreSQL with pgvector and searches by meaning and by text at the same time. Vectors are computed on your own machine (BGE-M3 model), with nothing sent out.
