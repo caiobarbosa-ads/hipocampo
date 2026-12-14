@@ -79,9 +79,13 @@ Copia automática con cron y restauración por línea de comandos: [docs/produca
 
 Para acceder a la misma memoria desde varias computadoras, instálalo en un servidor Linux con HTTPS: [docs/producao.es.md](docs/producao.es.md).
 
+## Seguridad
+
+Cada instalación crea sus propias contraseñas y claves, y el repositorio no trae ninguna. La API y el endpoint MCP exigen una clave; el panel usa una cookie de sesión firmada y una Content Security Policy estricta, y no carga nada de otros sitios. Los archivos Compose local y de producción publican los servicios solo en `127.0.0.1`, y PostgreSQL no publica ningún puerto. Las memorias solo salen de tu servidor si defines `ANTHROPIC_API_KEY`. Detalles, recomendaciones y cómo reportar una vulnerabilidad en privado: [SECURITY.md](SECURITY.md#español).
+
 ## Desarrollo
 
-Pruebas: `npm ci` y `npm test` en `app/`; `npm ci`, `npx playwright install chromium firefox` y `npm test` en `dashboard/`. Antes de enviar un cambio, ejecuta `node scripts/verificar.mjs` y envíalo solo si termina con `GATE OPEN`. Detalles técnicos: [app/README.es.md](app/README.es.md) y [dashboard/README.es.md](dashboard/README.es.md).
+Pruebas: `npm ci` y `npm test` en `app/`; `npm ci`, `npx playwright install chromium firefox` y `npm test` en `dashboard/`. Cómo contribuir: [CONTRIBUTING.md](CONTRIBUTING.md#español). Antes de enviar un cambio, ejecuta `node scripts/verificar.mjs` y envíalo solo si termina con `GATE OPEN`. Detalles técnicos: [app/README.es.md](app/README.es.md) y [dashboard/README.es.md](dashboard/README.es.md).
 
 ## Licencia
 
