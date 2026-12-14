@@ -149,13 +149,13 @@ test("library: filters, reader, verify, archive, supersede through the palette, 
   await expect(page.locator("#paletteList [role=option]")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect.poll(() => calls.supersede.at(-1)).toEqual({ id: memories[1].id, supersededBy: memories[3].id });
-  // Edit: only changed fields are sent.
+  // Edit: only changed fields are sent, with the version that was opened (a newer save by someone else wins).
   await page.locator("#rEdit").click();
   await expect(page.locator("#drawerTitle")).toHaveText("Editar memória");
   await page.locator("#fTitle").fill("Backup do PostgreSQL revisado");
   await page.locator('label:has(input[value="regra"])').click();
   await page.keyboard.press("Control+s");
-  await expect.poll(() => calls.patch.at(-1)).toEqual({ id: memories[1].id, title: "Backup do PostgreSQL revisado", type: "regra" });
+  await expect.poll(() => calls.patch.at(-1)).toEqual({ id: memories[1].id, title: "Backup do PostgreSQL revisado", type: "regra", expectedUpdatedAt: memories[1].updated_at });
   await expect(page.locator("#drawerBack")).toBeHidden();
   // New memory with N: validation keeps the text, then it saves.
   await page.locator("body").press("n");

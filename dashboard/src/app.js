@@ -946,7 +946,7 @@ async function saveEditor() {
         Object.entries(body).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(k === "tags" ? prev.tags || [] : k === "summary" || k === "source" ? prev[k] || "" : prev[k])),
       );
       if (Object.keys(patch).length) {
-        const saved = await api(`/dashboard/api/knowledge/${encodeURIComponent(prev.id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+        const saved = await api(`/dashboard/api/knowledge/${encodeURIComponent(prev.id)}`, { method: "PATCH", body: JSON.stringify({ ...patch, expectedUpdatedAt: prev.updated_at }) });
         warnings = Array.isArray(saved?.warnings) ? saved.warnings : [];
       }
     } else {
