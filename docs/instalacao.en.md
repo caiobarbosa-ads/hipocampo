@@ -51,7 +51,7 @@ The hooks read the key from the environment variable `KNOWLEDGE_MCP_TOKEN` (neve
 
 ### New computer: the dashboard's Install tab
 
-On a new computer you only need Claude Code, Codex, Antigravity and Node.js 22+. In the dashboard's **Install** tab, copy the request and paste it into any of the three. The agent asks you to click **Copy key**; the key goes only to the clipboard, and the agent saves it in the user variable `KNOWLEDGE_MCP_TOKEN` without showing it. Then it downloads `install.mjs` from `/api/install/install.mjs` (with the Bearer) and runs `node install.mjs --setup --url=<server>`, which:
+On a new computer you only need Claude Code, Codex, Antigravity and Node.js 22+. In the dashboard's **Install** tab, use **Copy request** and paste the text into any of the three. The agent asks you to click **Copy key**; the key goes only to the clipboard, and the agent saves it in the user variable `KNOWLEDGE_MCP_TOKEN` without showing it. Then it downloads `install.mjs` from `/api/install/install.mjs` (with the Bearer) and runs `node install.mjs --setup --url=<server>`, which:
 
 - downloads the hooks and the memory rules from the same server, in the `MEMORY_LANGUAGE` language, into a temporary folder (the API image carries `integrations/claude-code` through the extra `integrations` Compose context);
 - connects MCP: Claude Code through `claude mcp add` at user scope, Codex with `url` and `bearer_token_env_var` in `config.toml`, Antigravity with `mcp-remote` in `mcp_config.json`;
@@ -69,8 +69,8 @@ dashboard → Node API (BGE-M3 embeddings) → PostgreSQL + pgvector
    └──────────────────────────────────────→ reads and backup
 ```
 
-- `app/`: REST API and MCP, local BGE-M3, 1024-dimension vectors, text and vector search merged by RRF, reranker (Claude Haiku with a key, otherwise local) and the daily curator. Details in [app/README.md](../app/README.md) (Portuguese).
-- `dashboard/`: dashboard with the **Memories**, **Health**, **Backup** and **Install** screens. Details in [dashboard/README.md](../dashboard/README.md) (Portuguese).
+- `app/`: REST API and MCP, local BGE-M3, 1024-dimension vectors, text and vector search merged by RRF, reranker (Claude Haiku with a key, otherwise local) and the daily curator. Details in [app/README.md](../app/README.md).
+- `dashboard/`: dashboard with the **Memories**, **Health**, **Backup** and **Install** screens. Details in [dashboard/README.md](../dashboard/README.md).
 - `postgres-data`: Docker volume with your memories. It is the essential persistent state.
 - `models-data`: Docker cache of the models; it can be downloaded again.
 - The schema is created automatically on startup, only by adding. A new install starts empty.

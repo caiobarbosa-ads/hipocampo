@@ -18,12 +18,43 @@ function leaks(text) {
 const strings = (value) => typeof value === "string" ? [value]
   : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
 
+// Every document in three languages: [English, Portuguese, Spanish].
+const guides = readdirSync(new URL("docs/", root)).filter((f) => f.endsWith(".en.md"))
+  .map((f) => f.replace(".en.md", "")).map((n) => [`docs/${n}.en.md`, `docs/${n}.md`, `docs/${n}.es.md`]);
+const TRIPLES = [
+  ...["", "app/", "dashboard/"].map((d) => [`${d}README.md`, `${d}README.pt-BR.md`, `${d}README.es.md`]),
+  ...guides,
+  ["en", "", "es"].map((l) => `integrations/claude-code/regras-knowledge${l && `.${l}`}.md`),
+];
+
 test("README, guides and agent rules in English and Spanish have no Portuguese", () => {
-  const docs = readdirSync(new URL("docs/", root)).filter((f) => /\.(en|es)\.md$/.test(f)).map((f) => `docs/${f}`);
-  const files = ["README.md", "README.es.md", ...docs,
-    "integrations/claude-code/regras-knowledge.en.md", "integrations/claude-code/regras-knowledge.es.md"];
-  assert.ok(docs.length >= 4);
-  for (const file of files) assert.deepEqual(leaks(read(file)), [], file);
+  assert.ok(guides.length >= 2);
+  for (const [en, , es] of TRIPLES) for (const file of [en, es]) assert.deepEqual(leaks(read(file)), [], file);
+});
+
+// The same content in each language: same headings, tables, code blocks and images, so a change
+// made in one language and forgotten in another fails here.
+test("each document has the same structure in English, Portuguese and Spanish", () => {
+  const shape = (text) => ({
+    headings: text.match(/^#+ /gm)?.join("") ?? "",
+    tableRows: text.match(/^\|/gm)?.length ?? 0,
+    codeBlocks: text.match(/^```/gm)?.length ?? 0,
+    images: text.match(/!\[/g)?.length ?? 0,
+    listItems: text.match(/^\s*(-|\d+\.) /gm)?.length ?? 0,
+  });
+  for (const files of TRIPLES) {
+    const [en, pt, es] = files.map((f) => shape(read(f)));
+    assert.deepEqual(pt, en, `${files[1]} vs ${files[0]}`);
+    assert.deepEqual(es, en, `${files[2]} vs ${files[0]}`);
+  }
+});
+
+// The agent rules are copied into each agent's instructions, where a language menu is noise.
+test("each document links to its other two languages", () => {
+  for (const files of TRIPLES.filter(([en]) => !en.includes("regras-knowledge"))) for (const file of files) {
+    const dir = file.slice(0, file.lastIndexOf("/") + 1);
+    for (const other of files.filter((f) => f !== file)) assert.ok(read(file).includes(`](${other.slice(dir.length)})`), `${file} -> ${other}`);
+  }
 });
 
 test("dashboard, API messages and MCP texts in English and Spanish have no Portuguese", async () => {

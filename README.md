@@ -30,11 +30,11 @@ If you prefer, open this folder in Claude Code or Codex and ask: "Read README.md
 
 ## Connect your agents
 
-In the dashboard's **Install** tab, copy the request and paste it into Claude Code, Codex or Antigravity. The agent connects MCP, installs the hooks and adds the memory rules, without showing the key in the conversation. You can also do it by hand: `node integrations/claude-code/install.mjs --setup`. How each hook works: [docs/instalacao.en.md](docs/instalacao.en.md#connecting-an-assistant-over-mcp).
+In the dashboard's **Install** tab, use **Copy request** and paste the text into Claude Code, Codex or Antigravity. The agent connects MCP, installs the hooks and adds the memory rules, without showing the key in the conversation. You can also do it by hand: `node integrations/claude-code/install.mjs --setup`. How each hook works: [docs/instalacao.en.md](docs/instalacao.en.md#connecting-an-assistant-over-mcp).
 
 ## Language and time zone
 
-- `MEMORY_LANGUAGE` (`pt`, `es` or `en`): the language memories are written and curated in, and of the rules the agents receive. Changing it later does not translate older memories.
+- `MEMORY_LANGUAGE` (`pt`, `es` or `en`): the language memories are written and curated in, and the language of the rules the agents receive. Changing it later does not translate older memories.
 - The dashboard language is a separate choice: it follows the browser and can be changed in the footer.
 - `TZ` (IANA name, such as `America/Mexico_City`): the curator's hour, the days in the activity chart and the backup file names. `configure.mjs` saves your computer's time zone; without the variable, UTC applies.
 
@@ -44,7 +44,7 @@ With no key at all, everything works with local models: search is reranked by bg
 
 With your own Anthropic key in `ANTHROPIC_API_KEY` in `.env`, Claude Haiku reranks searches, writes the context and keywords of each memory, rewrites weak searches and splits large memories in the curator. Search gets more precise, but:
 
-- the calls are billed to your Anthropic account (the defaults favor quality; to spend less, see [app/README.md](app/README.md#claude-haiku-opcional), in Portuguese);
+- the calls are billed to your Anthropic account (the defaults favor quality; to spend less, see [app/README.md](app/README.md#claude-haiku-optional));
 - the text of memories that are searched or curated goes through the Anthropic API. Vectors stay local.
 
 ## Backup
@@ -61,7 +61,7 @@ To reach the same memory from several computers, install it on a Linux server wi
 
 ## Development
 
-Tests: `npm ci` and `npm test` in `app/`; `npm ci`, `npx playwright install chromium firefox` and `npm test` in `dashboard/`. Before sending a change, run `node scripts/verificar.mjs` and only send it on `PORTÃO ABERTO` (gate open). Technical details (in Portuguese): [app/README.md](app/README.md) and [dashboard/README.md](dashboard/README.md).
+Tests: `npm ci` and `npm test` in `app/`; `npm ci`, `npx playwright install chromium firefox` and `npm test` in `dashboard/`. Before sending a change, run `node scripts/verificar.mjs` and only send it when it ends with `GATE OPEN`. Technical details: [app/README.md](app/README.md) and [dashboard/README.md](dashboard/README.md).
 
 ## License
 
