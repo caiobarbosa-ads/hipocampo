@@ -6,11 +6,7 @@
 
 Long-term memory for AI agents. Claude Code, Codex and Antigravity write to and search the same memory over MCP, so they can pick up work across sessions and across agents. It runs on your computer or your server, and the memories stay with you.
 
-![The Memories screen with a memory open](docs/img/en-memory.png)
-
-![The Health screen: 28 active memories, all in order](docs/img/en-health.png)
-
-*Screenshots taken by CI on a fresh install, with fictional memories.*
+![The Memories screen: a search, and the memory it opened](docs/img/en-readme.png)
 
 ## What's inside
 

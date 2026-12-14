@@ -6,11 +6,7 @@
 
 Memória de longo prazo para agentes de IA. O Claude Code, o Codex e o Antigravity gravam e consultam a mesma memória por MCP, e assim continuam um trabalho entre sessões e entre agentes. Roda no seu computador ou no seu servidor, e as memórias ficam só com você.
 
-![A tela Memórias com uma memória aberta](docs/img/pt-BR-memory.png)
-
-![A tela Saúde: 28 memórias ativas, todas em ordem](docs/img/pt-BR-health.png)
-
-*Prints tirados pelo CI numa instalação nova, com memórias fictícias.*
+![A tela Memórias: uma busca e a memória que ela abriu](docs/img/pt-BR-readme.png)
 
 ## O que vem nele
 
