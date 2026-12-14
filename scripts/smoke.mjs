@@ -73,8 +73,8 @@ check(second.body.id, "a second memory written");
 let reranked = false;
 for (const started = Date.now(); !reranked && Date.now() - started < 10 * 60000;) {
   const r = await post(`${APP}/api/search`, { query: "lighthouse door paint", project: "smoke-test" }, KEY, 10 * 60000).catch(() => ({ body: {} }));
-  reranked = r.body.ranking === "rrf+rerank" && typeof r.body.results?.[0]?.rerank_score === "number";
-  if (!reranked) { console.log("  reranker still loading, trying again in 15 s"); await new Promise((res) => setTimeout(res, 15000)); }
+  reranked = r.body.strategy === "rrf+rerank" && typeof r.body.results?.[0]?.rerank_score === "number";
+  if (!reranked) { console.log(`  not reranked yet (${r.body.strategy}, ${r.body.results?.length} results), trying again in 15 s`); await new Promise((res) => setTimeout(res, 15000)); }
 }
 check(reranked, "search results carry a reranker score");
 
