@@ -268,7 +268,7 @@ app.get("/dashboard/api/knowledge/:id", auth, async (req, res) => {
   } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : String(e) }); }
 });
 
-// Vizinhança semântica calculada com os vetores já gravados; não carrega o modelo.
+// Semantic neighbours from the vectors already stored; does not load the model.
 app.get("/dashboard/api/knowledge/:id/related", auth, async (req, res) => {
   try {
     const limit = Math.max(1, Math.min(Number(req.query.limit) || 6, 12));
@@ -282,7 +282,7 @@ app.get("/dashboard/api/knowledge/:id/related", auth, async (req, res) => {
   } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : String(e) }); }
 });
 
-// Criação/edição passam pelo servidor do Hipocampo para manter os embeddings BGE-M3 sincronizados.
+// Creating and editing go through the Hipocampo server so the BGE-M3 embeddings stay in sync.
 app.post("/dashboard/api/knowledge", auth, async (req, res) => {
   try { res.status(201).json(await proxyKnowledge("/api/knowledge", { method: "POST", body: JSON.stringify(req.body) })); }
   catch (e) { res.status(e.status || 400).json({ error: e.message }); }
@@ -293,7 +293,7 @@ app.patch("/dashboard/api/knowledge/:id", auth, async (req, res) => {
   catch (e) { res.status(e.status || 400).json({ error: e.message }); }
 });
 
-// Exclusão é direta no banco. Não há embedding externo para limpar: ele está na própria linha.
+// Deletion goes straight to the database. There is no external embedding to clean up: it lives in the row itself.
 app.delete("/dashboard/api/knowledge/:id", auth, async (req, res) => {
   try {
     const result = await pool.query(`DELETE FROM knowledge_entries WHERE id=$1 RETURNING id`, [req.params.id]);
@@ -362,7 +362,7 @@ app.post("/dashboard/api/backup/validate", auth, (req, res) => backup.validateUp
 app.post("/dashboard/api/backup/restore", auth, (req, res) => backup.restore(req, res));
 app.post("/dashboard/api/backup/cancel", auth, (req, res) => backup.cancel(req, res));
 
-// Curation queue computed by the servidor do Hipocampo (lint, duplicates, contradictions, expiry).
+// Curation queue computed by the Hipocampo server (lint, duplicates, contradictions, expiry).
 app.get("/dashboard/api/review", auth, async (req, res) => {
   try {
     const query = new URLSearchParams();
@@ -372,7 +372,7 @@ app.get("/dashboard/api/review", auth, async (req, res) => {
   } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
 });
 
-// Automatic curator of the servidor do Hipocampo: status/history and a manual run.
+// Automatic curator of the Hipocampo server: status/history and a manual run.
 app.get("/dashboard/api/curator", auth, async (_req, res) => {
   try { res.json(await proxyKnowledge("/api/curator", { method: "GET" })); }
   catch (e) { res.status(e.status || 400).json({ error: e.message }); }
