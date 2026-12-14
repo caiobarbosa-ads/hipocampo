@@ -1,68 +1,68 @@
 # Hipocampo
 
-**Português** · [Español](README.es.md) · [English](README.en.md)
+**English** · [Português](README.pt-BR.md) · [Español](README.es.md)
 
-Memória de longo prazo para agentes de IA. O Claude Code, o Codex e o Antigravity gravam e consultam a mesma memória por MCP, e assim continuam um trabalho entre sessões e entre agentes. Roda no seu computador ou no seu servidor, e as memórias ficam só com você.
+Long-term memory for AI agents. Claude Code, Codex and Antigravity write to and search the same memory over MCP, so they can pick up work across sessions and across agents. It runs on your computer or your server, and the memories stay with you.
 
-## O que vem nele
+## What's inside
 
-- **Servidor MCP e API** (`app/`): guarda as memórias em PostgreSQL com pgvector e busca por significado e por texto ao mesmo tempo. Os vetores são calculados no próprio computador (modelo BGE-M3), sem enviar nada para fora.
-- **Painel web** (`dashboard/`): telas Memórias, Saúde, Backup e Instalação, em português, espanhol e inglês.
-- **Integração com os agentes** (`integrations/claude-code/`): hooks que trazem as memórias certas para a conversa e regras que ensinam o agente a gravar bem.
-- **Curador automático**: toda madrugada arquiva o que venceu e organiza memórias grandes ou mal escritas, sem nunca apagar nada.
+- **MCP server and API** (`app/`): stores memories in PostgreSQL with pgvector and searches by meaning and by text at the same time. Vectors are computed on your own machine (BGE-M3 model), with nothing sent out.
+- **Web dashboard** (`dashboard/`): Memories, Health, Backup and Install screens, in Portuguese, Spanish and English.
+- **Agent integration** (`integrations/claude-code/`): hooks that bring the right memories into the conversation, and rules that teach the agent to write good ones.
+- **Automatic curator**: every night it archives what expired and tidies up large or poorly written memories, without ever deleting anything.
 
-Cada instalação começa vazia e gera as próprias senhas. Este repositório não traz memórias, banco nem credenciais de ninguém.
+Every installation starts empty and generates its own passwords. This repository holds no one's memories, database or credentials.
 
-## Instalar no seu computador
+## Install on your computer
 
-Requisitos: Docker com Docker Compose v2, Node.js 22 ou superior e cerca de 10 GB de disco livres.
+Requirements: Docker with Docker Compose v2, Node.js 22 or later and about 10 GB of free disk.
 
 ```sh
 node scripts/configure.mjs
 docker compose -f compose.local.yaml up -d --build
 ```
 
-O `configure.mjs` cria o `.env` com senhas aleatórias (nunca sobrescreve um que já exista). Ele usa o idioma e o fuso horário do seu computador; para escolher outro idioma, rode `node scripts/configure.mjs --language=es` (ou `en`, ou `pt`).
+`configure.mjs` creates `.env` with random passwords (it never overwrites an existing one). It uses your computer's language and time zone; to pick another language, run `node scripts/configure.mjs --language=en` (or `es`, or `pt`).
 
-Depois abra http://localhost:3002 e entre com o `DASHBOARD_PASSWORD` do `.env`. A API e o MCP ficam em http://localhost:3001. Na primeira gravação ou busca o modelo BGE-M3 (cerca de 600 MB) é baixado, então a primeira resposta pode demorar alguns minutos.
+Then open http://localhost:3002 and sign in with the `DASHBOARD_PASSWORD` from `.env`. The API and MCP live at http://localhost:3001. The first write or search downloads the BGE-M3 model (about 600 MB), so the first answer can take a few minutes.
 
-Se preferir, abra esta pasta no Claude Code ou no Codex e peça: "Leia README.md e AGENTS.md e me ajude a instalar este projeto localmente." Detalhes, endereços e problemas comuns: [docs/instalacao.md](docs/instalacao.md).
+If you prefer, open this folder in Claude Code or Codex and ask: "Read README.md and AGENTS.md and help me install this project locally." Details, addresses and common problems: [docs/instalacao.en.md](docs/instalacao.en.md).
 
-## Conectar seus agentes
+## Connect your agents
 
-Na aba **Instalação** do painel, copie o pedido e cole no Claude Code, no Codex ou no Antigravity. O agente conecta o MCP, instala os hooks e acrescenta as regras da memória, sem mostrar a chave na conversa. Também dá para rodar à mão: `node integrations/claude-code/install.mjs --setup`. Como funciona cada hook: [docs/instalacao.md](docs/instalacao.md#conectar-um-assistente-por-mcp).
+In the dashboard's **Install** tab, copy the request and paste it into Claude Code, Codex or Antigravity. The agent connects MCP, installs the hooks and adds the memory rules, without showing the key in the conversation. You can also do it by hand: `node integrations/claude-code/install.mjs --setup`. How each hook works: [docs/instalacao.en.md](docs/instalacao.en.md#connecting-an-assistant-over-mcp).
 
-## Idioma e fuso horário
+## Language and time zone
 
-- `MEMORY_LANGUAGE` (`pt`, `es` ou `en`): idioma em que as memórias são escritas e curadas e das regras que os agentes recebem. Mudar depois não traduz as memórias antigas.
-- O idioma do painel é outra escolha: segue o navegador e pode ser trocado no rodapé.
-- `TZ` (nome IANA, como `America/Mexico_City`): hora do curador, dias da atividade e nome dos arquivos de backup. O `configure.mjs` grava o fuso do seu computador; sem a variável, vale UTC.
+- `MEMORY_LANGUAGE` (`pt`, `es` or `en`): the language memories are written and curated in, and of the rules the agents receive. Changing it later does not translate older memories.
+- The dashboard language is a separate choice: it follows the browser and can be changed in the footer.
+- `TZ` (IANA name, such as `America/Mexico_City`): the curator's hour, the days in the activity chart and the backup file names. `configure.mjs` saves your computer's time zone; without the variable, UTC applies.
 
-## Claude Haiku (opcional)
+## Claude Haiku (optional)
 
-Sem chave nenhuma, tudo funciona com modelos locais: a busca é reordenada pelo bge-reranker-v2-m3 e o curador faz só a manutenção que não depende de modelo.
+With no key at all, everything works with local models: search is reranked by bge-reranker-v2-m3 and the curator does only the maintenance that needs no model.
 
-Com a sua própria chave da Anthropic em `ANTHROPIC_API_KEY` no `.env`, o Claude Haiku reordena as buscas, escreve o contexto e as palavras-chave de cada memória, reescreve buscas fracas e divide memórias grandes no curador. A busca fica mais precisa, mas:
+With your own Anthropic key in `ANTHROPIC_API_KEY` in `.env`, Claude Haiku reranks searches, writes the context and keywords of each memory, rewrites weak searches and splits large memories in the curator. Search gets more precise, but:
 
-- as chamadas são cobradas na sua conta da Anthropic (os padrões priorizam qualidade; para gastar menos, veja [app/README.md](app/README.md#claude-haiku-opcional));
-- o texto das memórias consultadas ou curadas passa pela API da Anthropic. Os vetores continuam locais.
+- the calls are billed to your Anthropic account (the defaults favor quality; to spend less, see [app/README.md](app/README.md#claude-haiku-opcional), in Portuguese);
+- the text of memories that are searched or curated goes through the Anthropic API. Vectors stay local.
 
 ## Backup
 
-O backup é manual, pela tela **Backup** do painel: **Exportar backup** baixa um arquivo `.dump` com o banco inteiro. Guarde-o fora do computador ou do servidor; a tela Saúde avisa quando não há backup recente.
+Backups are manual, from the dashboard's **Backup** screen: **Export backup** downloads a `.dump` file with the whole database. Keep it off the computer or server; the Health screen warns you when there is no recent backup.
 
-Para restaurar, escolha o arquivo em **Backup > Restaurar backup**, confira o resumo e confirme. A troca é de 100% dos dados, numa transação única: se falhar, nada muda. Exporte o backup atual antes de restaurar um antigo.
+To restore, pick the file under **Restore backup**, check the summary and confirm. It replaces 100% of the data in a single transaction: if it fails, nothing changes. Export the current backup before restoring an older one.
 
-Backup automático com cron e restauração pela linha de comando: [docs/producao.md](docs/producao.md#backup).
+Automatic backups with cron and command-line restore: [docs/producao.en.md](docs/producao.en.md#backup).
 
-## Usar num servidor
+## Running it on a server
 
-Para acessar a mesma memória de vários computadores, instale num servidor Linux com HTTPS: [docs/producao.md](docs/producao.md).
+To reach the same memory from several computers, install it on a Linux server with HTTPS: [docs/producao.en.md](docs/producao.en.md).
 
-## Desenvolvimento
+## Development
 
-Testes: `npm ci` e `npm test` em `app/`; `npm ci`, `npx playwright install chromium firefox` e `npm test` em `dashboard/`. Antes de enviar uma mudança, rode `node scripts/verificar.mjs` e só envie com `PORTÃO ABERTO`. Detalhes técnicos: [app/README.md](app/README.md) e [dashboard/README.md](dashboard/README.md).
+Tests: `npm ci` and `npm test` in `app/`; `npm ci`, `npx playwright install chromium firefox` and `npm test` in `dashboard/`. Before sending a change, run `node scripts/verificar.mjs` and only send it on `PORTÃO ABERTO` (gate open). Technical details (in Portuguese): [app/README.md](app/README.md) and [dashboard/README.md](dashboard/README.md).
 
-## Licença
+## License
 
-[MIT](LICENSE). Fontes Inter Tight e IBM Plex Mono (OFL) e ícones Lucide (ISC): [dashboard/src/assets/ATTRIBUTION.md](dashboard/src/assets/ATTRIBUTION.md).
+[MIT](LICENSE). Inter Tight and IBM Plex Mono fonts (OFL) and Lucide icons (ISC): [dashboard/src/assets/ATTRIBUTION.md](dashboard/src/assets/ATTRIBUTION.md).

@@ -1,6 +1,6 @@
 # Production: on your own server
 
-[Português](producao.md) · [Español](producao.es.md) · **English**
+**English** · [Português](producao.md) · [Español](producao.es.md)
 
 This guide puts Hipocampo on a Linux server with Docker (a VPS, for example) so your agents can reach the memory from any computer. To use it only on your computer, follow `docs/instalacao.en.md`.
 

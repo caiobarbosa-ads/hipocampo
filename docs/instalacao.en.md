@@ -1,8 +1,8 @@
 # Local install, MCP and maintenance
 
-[Português](instalacao.md) · [Español](instalacao.es.md) · **English**
+**English** · [Português](instalacao.md) · [Español](instalacao.es.md)
 
-Details the [README](../README.en.md) summarizes. The local install uses `compose.local.yaml` (project `hipocampo-local`).
+Details the [README](../README.md) summarizes. The local install uses `compose.local.yaml` (project `hipocampo-local`).
 
 ## Requirements
 
@@ -13,7 +13,7 @@ Details the [README](../README.en.md) summarizes. The local install uses `compos
 
 You can open this folder in Codex or Claude Code and send:
 
-> Read README.en.md and AGENTS.md. Help me install this project locally using compose.local.yaml. Check the prerequisites, generate my own credentials, start the services and validate the dashboard and a test memory. Preserve any existing install and do not expose my passwords in the chat.
+> Read README.md and AGENTS.md. Help me install this project locally using compose.local.yaml. Check the prerequisites, generate my own credentials, start the services and validate the dashboard and a test memory. Preserve any existing install and do not expose my passwords in the chat.
 
 ## Local addresses
 

@@ -1,6 +1,6 @@
 # Hipocampo: painel
 
-Para instalar o projeto completo em uma base nova, comece pelo [README principal](../README.md).
+Para instalar o projeto completo em uma base nova, comece pelo [README principal](../README.pt-BR.md).
 Ele inclui o PostgreSQL, a API de embeddings e o painel em `compose.local.yaml`.
 
 ## Arquitetura do frontend
