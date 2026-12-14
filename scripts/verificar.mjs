@@ -46,6 +46,7 @@ if (semPainel) {
 
 rodar('Testes dos hooks', 'node', ['--test', 'integrations/claude-code/hooks.test.mjs']);
 rodar('Testes do verificador de vazamento', 'node', ['--test', 'scripts/checar-vazamento.test.mjs']);
+rodar('Testes de tradução', 'node', ['--test', 'scripts/traducoes.test.mjs']);
 
 // 3. Vazamento: só quem tem a lista de termos proibidos (fora do git) consegue conferir.
 if (process.env.HIPOCAMPO_TERMOS || existsSync(path.join(root, 'termos-proibidos.txt'))) {

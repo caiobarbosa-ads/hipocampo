@@ -202,7 +202,7 @@ const HEADER_FIELDS = ["title", "content", "summary", "tags", "type", "project"]
 async function updateKnowledge(id, patch, options) {
   if (patch.type !== undefined) {
     const type = normalizeType(patch.type);
-    if (!type) throw new MemoryError(`Tipo "${patch.type}" desconhecido. Use um destes: ${TYPE_NAMES.join(", ")}.`);
+    if (!type) throw new MemoryError(msg("write.unknown_type", { type: patch.type, types: TYPE_NAMES.join(", ") }));
     patch = { ...patch, type };
   }
   if (patch.project !== undefined) patch = { ...patch, project: slug(patch.project) || "global" };

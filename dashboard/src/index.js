@@ -27,11 +27,11 @@ const DASHBOARD_TIMEZONE = serverTimeZone();
 const ACTIVITY_DAYS = 182;
 
 for (const [name, value] of Object.entries({ DATABASE_URL, KNOWLEDGE_SERVER_URL, MCP_API_KEY, DASHBOARD_PASSWORD })) {
-  if (!value) throw new Error(`${name} não configurada.`);
+  if (!value) throw new Error(`${name} is not set.`);
 }
 
 const pool = new Pool({ connectionString: DATABASE_URL });
-pool.on("error", (e) => console.error("PostgreSQL (conexão ociosa):", e.message));
+pool.on("error", (e) => console.error("PostgreSQL (idle connection):", e.message));
 const backup = createBackup({ pool, databaseUrl: DATABASE_URL });
 
 function safeEqual(a, b) {
