@@ -196,10 +196,12 @@ jobs:
         env:
           NODE_EXTRA_CA_CERTS: /tmp/caddy-root.crt
 
-      - name: Install Playwright with Chromium, Firefox and WebKit
+      # axe-core is only needed here, so it stays out of the project's dependencies.
+      - name: Install Playwright with Chromium, Firefox and WebKit, and axe-core
         working-directory: dashboard
         run: |
           npm ci
+          npm install --no-save --no-audit --no-fund @axe-core/playwright@4.14.1
           npx playwright install --with-deps chromium firefox webkit
 
       # Each test runs three times to catch flaky ones.
