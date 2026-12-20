@@ -36,6 +36,7 @@ export function createRetriever({ pool, embed, reranker = null, candidates = 8, 
   async function rerankRows(query, rows, options, budget = rerankBudgetMs) {
     const learn = budget === rerankBudgetMs;
     const started = performance.now();
+    let timedOut = false;
     try {
       const scoring = reranker.score(query, rows.map(rerankDocument), options);
       scoring.catch(() => {}); // A run abandoned after the budget must not surface as unhandled.
@@ -43,7 +44,7 @@ export function createRetriever({ pool, embed, reranker = null, candidates = 8, 
       const scores = budget > 0
         ? await Promise.race([
             scoring,
-            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`reranker took over ${budget} ms`)), budget); }),
+            new Promise((_, reject) => { timer = setTimeout(() => { timedOut = true; reject(new Error(`reranker took over ${budget} ms`)); }, budget); }),
           ]).finally(() => clearTimeout(timer))
         : await scoring;
       if (learn) learnCost((performance.now() - started) / rows.length);
@@ -52,7 +53,8 @@ export function createRetriever({ pool, embed, reranker = null, candidates = 8, 
         .sort((a, b) => adjusted(b) - adjusted(a) || b.score - a.score);
     } catch (error) {
       // Over budget: assume it costs at least that much per candidate, so the next search rereads fewer.
-      if (learn && budget > 0 && performance.now() - started >= budget) learnCost((rerankBudgetMs * 1.25) / rows.length);
+      // The flag, not the clock: a timer can fire a fraction of a millisecond before performance.now() agrees.
+      if (learn && timedOut) learnCost((rerankBudgetMs * 1.25) / rows.length);
       throw error;
     }
   }
