@@ -19,19 +19,21 @@ Cada instalação começa vazia e gera as próprias senhas. Este repositório n�
 
 ## Quão bem ele encontra as memórias
 
-A cada push, o CI instala o Hipocampo do zero e grava 29 memórias fictícias em inglês, português e espanhol: uma loja virtual, uma padaria, uma horta comunitária e um clube de astronomia. Depois faz 36 perguntas escritas com palavras diferentes das memórias e confere se a memória certa aparece entre os três primeiros resultados. Esta rodada usou o reranker local, sem chave do Claude Haiku:
+A cada push, o CI instala o Hipocampo do zero e grava 101 memórias fictícias em inglês, português e espanhol: uma loja virtual e o código dela, uma padaria, uma horta comunitária, um clube de astronomia e, num segundo projeto, uma clínica odontológica com temas parecidos. Depois faz 201 perguntas escritas com palavras diferentes das memórias e confere se a memória certa aparece entre os três primeiros resultados. 25 das perguntas não têm resposta em nenhuma memória, para conferir se os hooks ficam em silêncio. Esta rodada usou o reranker local, sem chave do Claude Haiku:
 
 | Tipo de pergunta | Perguntas | Primeiro resultado | Top 3 |
 |---|---:|---:|---:|
-| Mesmo sentido, outras palavras | 18 | 100% | 100% |
-| Um detalhe do texto | 3 | 100% | 100% |
-| Só algumas palavras-chave | 3 | 100% | 100% |
-| Memória atual, não a que ela substituiu | 1 | 100% | 100% |
-| Pergunta em outro idioma | 8 | 88% | 88% |
-| Sem acentos | 3 | 100% | 100% |
-| **Todas** | **36** | **97%** | **97%** |
+| Mesmo sentido, outras palavras | 53 | 83% | 89% |
+| Um detalhe do texto | 18 | 94% | 94% |
+| Só algumas palavras-chave | 15 | 100% | 100% |
+| Um identificador do código, como `ERR_STOCK_LOCK` | 20 | 100% | 100% |
+| Memória atual, não a que ela substituiu | 11 | 100% | 100% |
+| Pergunta em outro idioma | 33 | 67% | 76% |
+| Sem acentos | 11 | 100% | 100% |
+| Outro projeto trata do mesmo assunto | 15 | 87% | 93% |
+| **Todas com resposta** | **176** | **87%** | **91%** |
 
-O único erro: "¿cuándo se puede publicar una nueva versión?" (em espanhol), para uma memória em inglês sobre os dias de deploy, que veio em quarto lugar. As perguntas e as memórias estão em [scripts/search-quality.json](scripts/search-quality.json). Para medir no seu computador, rode `node scripts/search-quality.mjs` numa instalação descartável, porque ele grava as memórias fictícias no banco.
+Com 176 perguntas, o acerto real no top 3 fica entre 86% e 94% (intervalo de confiança de 95%). Uma memória substituída nunca veio em primeiro. Nas 25 perguntas sem resposta, os hooks (nota 0,6 ou mais) ficaram em silêncio 23 vezes. O ponto fraco é a pergunta num idioma para uma memória escrita em outro. As perguntas e as memórias estão em [scripts/search-quality.json](scripts/search-quality.json). Para medir no seu computador, rode `node scripts/search-quality.mjs` numa instalação descartável, porque ele grava as memórias fictícias no banco.
 
 ## Instalar no seu computador
 

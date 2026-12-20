@@ -19,19 +19,21 @@ Every installation starts empty and generates its own passwords. This repository
 
 ## How well it finds memories
 
-On every push, CI installs Hipocampo from scratch and writes 29 fictional memories in English, Portuguese and Spanish: an online shop, a bakery, a community garden and an astronomy club. Then it asks 36 questions worded differently from the memories, and checks whether the right memory shows up in the first three results. This run used the local reranker, without a Claude Haiku key:
+On every push, CI installs Hipocampo from scratch and writes 101 fictional memories in English, Portuguese and Spanish: an online shop and its code, a bakery, a community garden, an astronomy club and, in a second project, a dental clinic on similar topics. Then it asks 201 questions worded differently from the memories and checks whether the right memory shows up in the first three results. 25 of the questions have no answer in any memory, to check that the hooks stay silent. This run used the local reranker, without a Claude Haiku key:
 
 | Kind of question | Questions | First result | Top 3 |
 |---|---:|---:|---:|
-| Same meaning, other words | 18 | 100% | 100% |
-| A detail from the text | 3 | 100% | 100% |
-| Just a few keywords | 3 | 100% | 100% |
-| Current memory, not the one it replaced | 1 | 100% | 100% |
-| Question in another language | 8 | 88% | 88% |
-| Without accents | 3 | 100% | 100% |
-| **All** | **36** | **97%** | **97%** |
+| Same meaning, other words | 53 | 83% | 89% |
+| A detail from the text | 18 | 94% | 94% |
+| Just a few keywords | 15 | 100% | 100% |
+| A code identifier, such as `ERR_STOCK_LOCK` | 20 | 100% | 100% |
+| Current memory, not the one it replaced | 11 | 100% | 100% |
+| Question in another language | 33 | 67% | 76% |
+| Without accents | 11 | 100% | 100% |
+| Another project covers the same topic | 15 | 87% | 93% |
+| **All with an answer** | **176** | **87%** | **91%** |
 
-The one miss: "¿cuándo se puede publicar una nueva versión?" (Spanish) for an English memory about deploy days, which came fourth. The questions and memories are in [scripts/search-quality.json](scripts/search-quality.json). To measure on your own computer, run `node scripts/search-quality.mjs` on a throwaway installation, because it writes the fictional memories into the database.
+With 176 questions the true top 3 rate lies between 86% and 94% (95% confidence interval). A replaced memory never came first. For the 25 questions with no answer, the hooks (score 0.6 or more) stayed silent 23 times. The weak spot is a question in one language for a memory written in another. The questions and memories are in [scripts/search-quality.json](scripts/search-quality.json). To measure on your own computer, run `node scripts/search-quality.mjs` on a throwaway installation, because it writes the fictional memories into the database.
 
 ## Install on your computer
 
