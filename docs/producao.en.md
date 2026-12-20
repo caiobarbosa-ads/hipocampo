@@ -83,6 +83,8 @@ echo '30 3 * * * root /path/to/hipocampo/deploy/backup.sh >> /var/log/hipocampo-
 
 A copy on the same server does not survive losing the server. Move the `backups/` folder elsewhere with the tool you prefer (rclone, restic, your provider's snapshots).
 
+Or send it to a Silo (open source project silo-backups), which keeps the history off the server: with `BACKUP_URL` and `BACKUP_TOKEN` in `.env`, `backup.sh` uploads each file in chunks (retrying if the connection drops) and deletes the local copy only after the Silo confirms it. If the upload fails, the file stays in `backups/` and the script exits with an error, which shows in the log. The Silo then keeps the latest backups.
+
 Restoring from the command line into an empty database:
 
 ```sh

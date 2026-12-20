@@ -83,6 +83,8 @@ echo '30 3 * * * root /ruta/a/hipocampo/deploy/backup.sh >> /var/log/hipocampo-b
 
 Una copia en el mismo servidor no sobrevive a la pérdida del servidor. Lleva la carpeta `backups/` a otro lugar con la herramienta que prefieras (rclone, restic, snapshots del proveedor).
 
+O envíala a un Silo (proyecto open source silo-backups), que guarda el historial fuera del servidor: con `BACKUP_URL` y `BACKUP_TOKEN` en el `.env`, `backup.sh` sube cada archivo en partes (reintentando si se cae la conexión) y solo borra la copia local cuando el Silo la confirma. Si el envío falla, el archivo queda en `backups/` y el script termina con error, que aparece en el log. Los últimos backups pasan a guardarse en el Silo.
+
 Restaurar por línea de comandos en una base vacía:
 
 ```sh
