@@ -105,3 +105,25 @@ test("keywords are generated once per text and redone when the memory changes", 
   assert.equal(rows.length, 1);
   await db.close();
 });
+
+test("asOf finds what was valid on a past day, including memories superseded later", { skip: !PGlite && "PGlite não instalado" }, async () => {
+  const db = new PGlite({ extensions: { vector } });
+  await ensureSchema(db, { dimensions: 1024, log: () => {} });
+  const insert = (id, validFrom, status, supersededBy = null) => db.query(
+    `INSERT INTO knowledge_entries (id, project, type, title, content, status, importance, embedding, valid_from, superseded_by)
+     VALUES ($1, 'p', 'decisao', 'Backup noturno', 'Horário do backup.', $2, 5, $3::vector, $4, $5)`,
+    [id, status, vec(1), validFrom, supersededBy]);
+  await insert(A, "2026-03-01", "active");
+  await insert(D, "2026-01-10", "superseded", A);
+  await insert(B, "2026-06-01", "active");
+  const ids = async (asOf) => {
+    const sql = buildSearchQuery({ vector: vec(1), query: "backup", limit: 5, asOf });
+    return (await db.query(sql.text, sql.values)).rows.map((r) => r.id).sort();
+  };
+  assert.deepEqual(await ids(undefined), [A, B].sort());
+  // On 2026-02-01 the old memory still held; the newer ones did not exist yet.
+  assert.deepEqual(await ids("2026-02-01"), [D]);
+  assert.deepEqual(await ids("2026-04-01"), [A]);
+  assert.deepEqual(await ids("2025-12-31"), []);
+  await db.close();
+});

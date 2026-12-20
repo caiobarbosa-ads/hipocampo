@@ -10,7 +10,7 @@ export const publicColumns = 'id, project, type, title, content, status, importa
 // Only YYYY-MM-DD (and full ISO times for expiry): a local format like 01/12/2026 is read
 // month-first or day-first depending on the database's DateStyle.
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const isDay = (value) => DAY_RE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
+export const isDay = (value) => { const d = new Date(`${value}T00:00:00Z`); return DAY_RE.test(value) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value); };
 const isMoment = (value) => isDay(String(value).slice(0, 10))
   && /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)
   && !Number.isNaN(Date.parse(value));

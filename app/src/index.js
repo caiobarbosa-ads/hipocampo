@@ -7,7 +7,7 @@ import { env } from "@huggingface/transformers";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
-import { createKnowledgeUpdater, createVectorRepair, createSupersede, publicColumns } from "./update.js";
+import { createKnowledgeUpdater, createVectorRepair, createSupersede, publicColumns, isDay } from "./update.js";
 import { ensureSchema } from "./schema.js";
 import { createEmbedder } from "./embedding.js";
 import { createChunkIndexer } from "./chunk.js";
@@ -388,6 +388,7 @@ function buildMcpServer() {
       type: z.string().optional(),
       limit: z.number().int().min(1).max(20).optional(),
       includeGlobal: z.boolean().optional(),
+      asOf: z.string().refine(isDay).optional().describe(M.fields.asOf),
       detail: z.enum(["compact", "full"]).optional().describe(M.fields.detail)
     },
     async ({ detail, ...input }) => asToolResult((await hybridSearch({ ...input, compact: detail !== "full" }, { source: "mcp" })).results)
@@ -536,6 +537,7 @@ app.post("/api/search", auth, async (req, res) => {
       type: z.string().optional(),
       limit: z.number().int().min(1).max(20).optional(),
       includeGlobal: z.boolean().optional(),
+      asOf: z.string().refine(isDay).optional(),
       fast: z.boolean().optional(),
       compact: z.boolean().optional(),
       // "hook": an agent's hook searched, so it counts as use and goes to the search log.

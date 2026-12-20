@@ -33,11 +33,19 @@ export function lexicalQuery(query) {
 // by meaning (their own ranking) and by words (one more lexical unit per memory).
 // home: the caller's own project. Every project stays searchable, but home memories win near-ties
 // (HOME_BOOST), so an agent sees its project first and still finds a better answer elsewhere.
-export function buildSearchQuery({ vector, query, project, home, type, limit = 8, includeGlobal = true, candidates, keys = true }) {
+// asOf (YYYY-MM-DD): what was valid on that day. A superseded memory was valid until its successor
+// started (the successor's valid_from, or the day it was written), so no end date is stored.
+export function buildSearchQuery({ vector, query, project, home, type, limit = 8, includeGlobal = true, candidates, keys = true, asOf }) {
   const params = [vector, lexicalQuery(query)];
   let boost = BOOST_SQL;
   if (home) { params.push(home); boost = `(${BOOST_SQL} + CASE WHEN e.project = $${params.length} THEN ${HOME_BOOST} ELSE 0 END)`; }
   const where = ["status = 'active'"];
+  if (asOf) {
+    params.push(asOf);
+    const day = `$${params.length}::date`;
+    where[0] = `coalesce(valid_from, created_at::date) <= ${day} AND (status = 'active' OR (status = 'superseded'
+      AND (SELECT coalesce(n.valid_from, n.created_at::date) FROM knowledge_entries n WHERE n.id = knowledge_entries.superseded_by) > ${day}))`;
+  }
   if (project) {
     params.push(project);
     where.push(includeGlobal ? `(project = $${params.length} OR project = 'global')` : `project = $${params.length}`);

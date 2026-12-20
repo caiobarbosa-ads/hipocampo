@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ensureSchema } from "./schema.js";
 import { createMemory } from "./memory.js";
-import { createKnowledgeUpdater, createSupersede } from "./update.js";
+import { createKnowledgeUpdater, createSupersede, isDay } from "./update.js";
 import { createLinks } from "./links.js";
 import { createCurator } from "./curator.js";
 
@@ -107,4 +107,9 @@ test("a save based on an old copy of the memory is refused instead of erasing th
   );
   const { rows: [after] } = await db.query("SELECT content FROM knowledge_entries WHERE id = $1", [row.id]);
   assert.match(after.content, /Primeira pessoa/);
+});
+
+test("an impossible day is rejected, not thrown", () => {
+  assert.ok(isDay("2026-02-28"));
+  for (const bad of ["2026-02-30", "2026-13-45", "28/02/2026", ""]) assert.equal(isDay(bad), false, bad);
 });
