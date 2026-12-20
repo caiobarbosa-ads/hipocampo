@@ -222,7 +222,7 @@ y revisa los pendientes cada 10 minutos. `/health` muestra `chunksPending`,
 | `RERANK_LLM_MODEL` | modelo de Haiku | Modelo solo del reranker; mide antes de cambiarlo. |
 | `RERANK_MODEL` | `onnx-community/bge-reranker-v2-m3-ONNX` | Modelo del cross-encoder local. |
 | `RERANK_DTYPE` | `q8` | Cuantización del modelo local (~570 MB en disco, ~1 GB de RAM). |
-| `RERANK_CANDIDATES` | `25` con Haiku, `8` local | Cuántos candidatos vuelve a leer el reranker (de 3 a 50). Con el modelo local, cada candidato cuesta ~250 ms de CPU. |
+| `RERANK_CANDIDATES` | `25` con Haiku, `16` local | Cuántos candidatos vuelve a leer el reranker (de 3 a 50). Con el modelo local, cada candidato cuesta ~250 ms de CPU. |
 | `RERANK_MAX_LENGTH` | `256` | Tokens leídos por candidato (pregunta + fragmento, de 128 a 1024). Los valores más altos cuestan más CPU por candidato. |
 | `RERANK_BUDGET_MS` | `8000` | Tiempo máximo del reranker por búsqueda. El servidor mide el costo por candidato y vuelve a leer solo los que caben (mínimo 3); si se pasa, responde en el orden RRF. `0` quita el límite. La respuesta de `/api/search` trae `timings` (embedMs, sqlMs, rerankMs, reranked). |
 

@@ -50,7 +50,7 @@ const RERANK_VOTES = Math.max(1, Math.min(Math.floor(Number(process.env.RERANK_V
 const RERANK_MODEL = RERANKER_MODE === "haiku" ? RERANK_LLM_MODEL : process.env.RERANK_MODEL || "onnx-community/bge-reranker-v2-m3-ONNX";
 const RERANK_DTYPE = process.env.RERANK_DTYPE || "q8";
 // Haiku rereads many candidates in one call; the local cross-encoder pays per candidate.
-const RERANK_CANDIDATES = Math.max(3, Math.min(Number(process.env.RERANK_CANDIDATES) || (RERANKER_MODE === "haiku" ? 25 : 8), 50));
+const RERANK_CANDIDATES = Math.max(3, Math.min(Number(process.env.RERANK_CANDIDATES) || (RERANKER_MODE === "haiku" ? 25 : 16), 50));
 const RERANK_MAX_LENGTH = Math.max(128, Math.min(Number(process.env.RERANK_MAX_LENGTH) || 256, 1024));
 // Past this budget a search answers in RRF order instead of waiting for a slow CPU (0 = no limit).
 const RERANK_BUDGET_MS = Math.max(0, Number(process.env.RERANK_BUDGET_MS ?? 8000) || 0);
