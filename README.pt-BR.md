@@ -33,7 +33,7 @@ A cada push, o CI instala o Hipocampo do zero e grava 101 memórias fictícias e
 | Outro projeto trata do mesmo assunto | 15 | 93% | 100% |
 | **Todas com resposta** | **176** | **92%** | **95%** |
 
-Com 176 perguntas, o acerto real no top 3 fica entre 91% e 97% (intervalo de confiança de 95%). Uma memória substituída nunca veio em primeiro. Nas 25 perguntas sem resposta, os hooks (nota 0,6 ou mais) ficaram em silêncio 21 vezes. O ponto fraco é a pergunta num idioma para uma memória escrita em outro. As perguntas e as memórias estão em [scripts/search-quality.json](scripts/search-quality.json). Para medir no seu computador, rode `node scripts/search-quality.mjs` numa instalação descartável, porque ele grava as memórias fictícias no banco.
+Com 176 perguntas, o acerto real no top 3 fica entre 91% e 97% (intervalo de confiança de 95%). Uma memória substituída nunca veio em primeiro. Nas 25 perguntas sem resposta, os hooks (nota 0,6 ou mais) ficaram em silêncio 21 vezes e, nas que têm resposta, mostraram a memória certa em 60% delas. O ponto fraco é a pergunta num idioma para uma memória escrita em outro. As perguntas e as memórias estão em [scripts/search-quality.json](scripts/search-quality.json). Para medir no seu computador, rode `node scripts/search-quality.mjs` numa instalação descartável, porque ele grava as memórias fictícias no banco.
 
 ## Instalar no seu computador
 

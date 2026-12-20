@@ -33,7 +33,7 @@ On every push, CI installs Hipocampo from scratch and writes 101 fictional memor
 | Another project covers the same topic | 15 | 93% | 100% |
 | **All with an answer** | **176** | **92%** | **95%** |
 
-With 176 questions the true top 3 rate lies between 91% and 97% (95% confidence interval). A replaced memory never came first. For the 25 questions with no answer, the hooks (score 0.6 or more) stayed silent 21 times. The weak spot is a question in one language for a memory written in another. The questions and memories are in [scripts/search-quality.json](scripts/search-quality.json). To measure on your own computer, run `node scripts/search-quality.mjs` on a throwaway installation, because it writes the fictional memories into the database.
+With 176 questions the true top 3 rate lies between 91% and 97% (95% confidence interval). A replaced memory never came first. For the 25 questions with no answer, the hooks (score 0.6 or more) stayed silent 21 times, and for the answerable ones they showed the right memory 60% of the time. The weak spot is a question in one language for a memory written in another. The questions and memories are in [scripts/search-quality.json](scripts/search-quality.json). To measure on your own computer, run `node scripts/search-quality.mjs` on a throwaway installation, because it writes the fictional memories into the database.
 
 ## Install on your computer
 
