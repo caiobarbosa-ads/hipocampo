@@ -4,7 +4,7 @@
 // than --min of the answerable questions, when a replaced memory comes before the one that replaced
 // it, or when the hooks would show a memory for more than --max-false of the questions nothing answers.
 // Run it on a throwaway installation.
-// Usage: node scripts/search-quality.mjs [--app=http://127.0.0.1:3001] [--min=0.9] [--max-false=0.2] [--hook-score=0.6] [--hook-lead=5]
+// Usage: node scripts/search-quality.mjs [--app=http://127.0.0.1:3001] [--min=0.9] [--max-false=0.2] [--hook-score=0.6] [--hook-lead=8]
 // Reads MCP_API_KEY from .env (or the environment) and never prints it.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -16,7 +16,7 @@ const MAX_FALSE = Number(arg("max-false", "0.2"));
 // The hooks show a memory only at or above this score (KNOWLEDGE_HOOK_MIN_SCORE).
 const HOOK_SCORE = Number(arg("hook-score", "0.6"));
 // ...or, for the first result of the own project, when it leads the second by this much (KNOWLEDGE_HOOK_MIN_LEAD).
-const HOOK_LEAD = Number(arg("hook-lead", "5"));
+const HOOK_LEAD = Number(arg("hook-lead", "8"));
 const envFile = fileURLToPath(new URL("../.env", import.meta.url));
 const env = existsSync(envFile) ? Object.fromEntries(readFileSync(envFile, "utf8")
   .split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])) : process.env;

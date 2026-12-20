@@ -77,8 +77,8 @@ test("another project's memory interrupts only when it clearly answers", () => {
 
 test("a low-scored first result far ahead of the rest is shown, only from the own project", () => {
   const r = (id, score, lead, extra = {}) => ({ id, score, lead, type: "fato", project: "meu", ...extra });
-  assert.deepEqual(pick([r("aaaaaaaa", 0.07, 6), r("bbbbbbbb", 0.01)], []).map((x) => x.id), ["aaaaaaaa"]);
-  assert.deepEqual(pick([r("aaaaaaaa", 0.07, 3)], []), []); // not far enough ahead
+  assert.deepEqual(pick([r("aaaaaaaa", 0.07, 8.5), r("bbbbbbbb", 0.01)], []).map((x) => x.id), ["aaaaaaaa"]);
+  assert.deepEqual(pick([r("aaaaaaaa", 0.07, 7)], []), []); // not far enough ahead
   assert.deepEqual(pick([r("aaaaaaaa", 0, 9)], []), []); // the reranker sees no match at all
   assert.deepEqual(pick([r("aaaaaaaa", 0.07, 9, { project: "outro", other_project: true })], []), []);
 });

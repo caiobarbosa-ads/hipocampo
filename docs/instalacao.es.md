@@ -44,7 +44,7 @@ Usa un cliente compatible con **Streamable HTTP**, URL `http://localhost:3001/mc
 
 - **SessionStart** (también después de `/compact` y `/clear`): le dice al agente cuál es su proyecto y pone en el contexto el estado y las memorias esenciales.
 - **SubagentStart**: pasa el proyecto y lo esencial a los subagentes.
-- **UserPromptSubmit**: en cada mensaje, hace la búsqueda rápida (`fast`, `compact`, `home` = proyecto) y muestra hasta 3 memorias con nota ≥ 0,6 (`KNOWLEDGE_HOOK_MIN_SCORE`) o, con el reranker local, el primer resultado cuando le saca mucha ventaja al segundo (`KNOWLEDGE_HOOK_MIN_LEAD`, 5), sin repetirlas en la misma sesión; no muestra nada si el servidor tarda más de 4 s.
+- **UserPromptSubmit**: en cada mensaje, hace la búsqueda rápida (`fast`, `compact`, `home` = proyecto) y muestra hasta 3 memorias con nota ≥ 0,6 (`KNOWLEDGE_HOOK_MIN_SCORE`) o, con el reranker local, el primer resultado cuando le saca mucha ventaja al segundo (`KNOWLEDGE_HOOK_MIN_LEAD`, 8), sin repetirlas en la misma sesión; no muestra nada si el servidor tarda más de 4 s.
 - **Stop**: si la sesión cambió archivos o hizo commit sin guardar `knowledge_state` con `content`, pide una vez que se guarde dónde quedó el trabajo.
 
 Los hooks leen la clave de la variable de entorno `KNOWLEDGE_MCP_TOKEN` (nunca de un archivo), la dirección de `KNOWLEDGE_URL` (en Codex y Antigravity el instalador escribe `--url=` en el comando) y el proyecto de un archivo `.knowledge-project` en la raíz del repositorio o, sin él, del nombre de la carpeta. Sin clave, o con el servidor caído, no hacen nada. Pruebas: `node --test integrations/claude-code/hooks.test.mjs`.
