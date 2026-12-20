@@ -23,17 +23,17 @@ On every push, CI installs Hipocampo from scratch and writes 101 fictional memor
 
 | Kind of question | Questions | First result | Top 3 |
 |---|---:|---:|---:|
-| Same meaning, other words | 53 | 83% | 89% |
+| Same meaning, other words | 53 | 87% | 89% |
 | A detail from the text | 18 | 94% | 94% |
 | Just a few keywords | 15 | 100% | 100% |
 | A code identifier, such as `ERR_STOCK_LOCK` | 20 | 100% | 100% |
 | Current memory, not the one it replaced | 11 | 100% | 100% |
-| Question in another language | 33 | 67% | 76% |
+| Question in another language | 33 | 70% | 76% |
 | Without accents | 11 | 100% | 100% |
 | Another project covers the same topic | 15 | 87% | 93% |
-| **All with an answer** | **176** | **87%** | **91%** |
+| **All with an answer** | **176** | **89%** | **91%** |
 
-With 176 questions the true top 3 rate lies between 86% and 94% (95% confidence interval). A replaced memory never came first. For the 25 questions with no answer, the hooks (score 0.6 or more) stayed silent 23 times. The weak spot is a question in one language for a memory written in another. The questions and memories are in [scripts/search-quality.json](scripts/search-quality.json). To measure on your own computer, run `node scripts/search-quality.mjs` on a throwaway installation, because it writes the fictional memories into the database.
+With 176 questions the true top 3 rate lies between 86% and 94% (95% confidence interval). A replaced memory never came first. For the 25 questions with no answer, the hooks (score 0.6 or more) stayed silent 21 times. The weak spot is a question in one language for a memory written in another. The questions and memories are in [scripts/search-quality.json](scripts/search-quality.json). To measure on your own computer, run `node scripts/search-quality.mjs` on a throwaway installation, because it writes the fictional memories into the database.
 
 ## Install on your computer
 
