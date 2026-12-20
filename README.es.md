@@ -23,17 +23,17 @@ En cada push, el CI instala Hipocampo desde cero y graba 101 memorias ficticias 
 
 | Tipo de pregunta | Preguntas | Primer resultado | Top 3 |
 |---|---:|---:|---:|
-| Mismo sentido, otras palabras | 53 | 87% | 89% |
+| Mismo sentido, otras palabras | 53 | 89% | 92% |
 | Un detalle del texto | 18 | 94% | 94% |
 | Solo algunas palabras clave | 15 | 100% | 100% |
 | Un identificador del código, como `ERR_STOCK_LOCK` | 20 | 100% | 100% |
 | Memoria actual, no la que reemplazó | 11 | 100% | 100% |
-| Pregunta en otro idioma | 33 | 70% | 76% |
+| Pregunta en otro idioma | 33 | 82% | 88% |
 | Sin acentos | 11 | 100% | 100% |
-| Otro proyecto trata el mismo tema | 15 | 87% | 93% |
-| **Todas con respuesta** | **176** | **89%** | **91%** |
+| Otro proyecto trata el mismo tema | 15 | 93% | 100% |
+| **Todas con respuesta** | **176** | **92%** | **95%** |
 
-Con 176 preguntas, el acierto real en el top 3 está entre 86% y 94% (intervalo de confianza del 95%). Una memoria reemplazada nunca salió primera. En las 25 preguntas sin respuesta, los hooks (nota 0,6 o más) se quedaron en silencio 21 veces. El punto débil es la pregunta en un idioma para una memoria escrita en otro. Las preguntas y las memorias están en [scripts/search-quality.json](scripts/search-quality.json). Para medirlo en tu computadora, ejecuta `node scripts/search-quality.mjs` en una instalación desechable, porque graba las memorias ficticias en la base de datos.
+Con 176 preguntas, el acierto real en el top 3 está entre 91% y 97% (intervalo de confianza del 95%). Una memoria reemplazada nunca salió primera. En las 25 preguntas sin respuesta, los hooks (nota 0,6 o más) se quedaron en silencio 21 veces. El punto débil es la pregunta en un idioma para una memoria escrita en otro. Las preguntas y las memorias están en [scripts/search-quality.json](scripts/search-quality.json). Para medirlo en tu computadora, ejecuta `node scripts/search-quality.mjs` en una instalación desechable, porque graba las memorias ficticias en la base de datos.
 
 ## Instalar en tu computadora
 
