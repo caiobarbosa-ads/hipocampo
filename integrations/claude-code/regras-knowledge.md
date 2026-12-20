@@ -40,6 +40,7 @@ O MCP `knowledge` é a memória de longo prazo compartilhada entre Claude Code, 
 - **Formato:**
   - um assunto por memória, até cerca de 2.500 caracteres (acima de 6.000 o servidor recusa);
   - um `summary` de uma linha e algumas `tags`;
+  - em `source`, de onde veio (commit, arquivo, PR, issue ou link), para quem ler depois conferir na fonte;
   - português normal, com espaços entre as palavras e datas absolutas.
 - **Duplicatas:** se `knowledge_write` responder `action: "needs_decision"`, nada foi gravado. Leia as candidatas e reenvie com `decision`:
   - `"update:<id>"` completa a existente;

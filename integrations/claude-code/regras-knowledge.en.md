@@ -40,6 +40,7 @@ The `knowledge` MCP is the long-term memory shared by Claude Code, Codex and AGY
 - **Format:**
   - one subject per memory, up to about 2,500 characters (above 6,000 the server refuses);
   - a one-line `summary` and a few `tags`;
+  - in `source`, where it came from (commit, file, PR, issue or link), so whoever reads it later can check the original;
   - plain English, with spaces between words and absolute dates.
 - **Duplicates:** if `knowledge_write` answers `action: "needs_decision"`, nothing was written. Read the candidates and send again with `decision`:
   - `"update:<id>"` completes the existing one;

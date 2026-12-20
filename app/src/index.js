@@ -323,7 +323,7 @@ const WRITE_SCHEMA = {
   decision: z.string().optional().describe(M.fields.decision),
   status: z.enum(STATUSES).optional(),
   importance: z.number().int().min(1).max(10).optional(),
-  source: z.string().max(500).optional(),
+  source: z.string().max(500).optional().describe(M.fields.source),
   metadata: z.record(z.unknown()).optional()
 };
 const PATCH_SCHEMA = {
