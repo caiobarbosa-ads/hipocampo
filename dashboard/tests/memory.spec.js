@@ -129,14 +129,16 @@ test('a slow reranker stays within the time budget by rereading fewer candidates
       await memory.write({ project: 'app', type: 'fato', title: `Backup ${i}`, content: `Backup número ${i} em 20/10/2026.` }, { requireDecision: false });
     await indexer.indexPending();
     const seen = [];
+    // No race against the clock: six candidates never finish (always over budget), three answer at once,
+    // so a slow CI runner cannot flip the result.
     const slow = { ready: true, load: async () => {}, score: async (_q, docs) => {
       seen.push(docs.length);
-      await new Promise((r) => setTimeout(r, 120 * docs.length)); // 3 docs = 360 ms: far under the budget even on a slow CI runner
+      if (docs.length > 3) await new Promise(() => {});
       return docs.map((_, i) => 1 - i / 10);
     } };
     const search = createRetriever({ pool: db, embed, reranker: slow, candidates: 6, rerankBudgetMs: 600, log: () => {} });
     const first = await search({ query: 'backup', limit: 6 });
-    expect(first.ranking).toBe('rrf'); // 6 × 120 ms is over budget: answer in RRF order
+    expect(first.ranking).toBe('rrf'); // over budget: answer in RRF order
     expect(first.timings).toMatchObject({ reranked: 6 });
     expect(first.timings.embedMs).toBeGreaterThanOrEqual(0);
     const second = await search({ query: 'backup de novo', limit: 6 });
