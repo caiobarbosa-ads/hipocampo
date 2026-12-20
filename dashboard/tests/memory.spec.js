@@ -150,11 +150,11 @@ test('a slow reranker stays within the time budget by rereading fewer candidates
 });
 
 test('the curator keeps memory organized inside the server and refuses unsafe model output', async () => {
-  const { db, memory, update, supersede } = await setup({ backup: [1, 0, 0], redis: [0, 1, 0] });
+  const { db, memory, update, supersede } = await setup({ backup: [1, 0, 0], redis: [0, 1, 0], grafana: [1, 1, 0] });
   const { createCurator, readable } = await import('../../app/src/curator.js');
   try {
     // Deterministic upkeep: expired episode, old type, missing summary and an identical copy.
-    const episode = await memory.write({ project: 'app', type: 'episodio', title: 'Sessão de 20/10/2026', content: 'Sessão de trabalho de 20/10/2026.' }, { requireDecision: false });
+    const episode = await memory.write({ project: 'app', type: 'episodio', title: 'Sessão de 20/10/2026', content: 'Sessão de trabalho de 20/10/2026. O deploy falhou porque a porta 3001 estava ocupada pelo Grafana; a solução foi mudar o Grafana para a porta 3002.' }, { requireDecision: false });
     await db.query("UPDATE knowledge_entries SET expires_at = now() - interval '1 day' WHERE id = $1", [episode.id]);
     await db.query("INSERT INTO knowledge_entries (id, project, type, title, content, embedding) VALUES ('00000000-0000-4000-8000-0000000000a1', 'app', 'decision', 'Decisão antiga', 'Usar Postgres desde 01/10/2026.', '[0,0,1]')");
     await db.query("INSERT INTO knowledge_entries (id, project, type, title, content, embedding, updated_at) VALUES ('00000000-0000-4000-8000-0000000000a2', 'app', 'fato', 'Cópia', 'Usar Postgres desde 01/10/2026!', '[0,0,1]', now() + interval '1 minute')");
@@ -166,6 +166,9 @@ test('the curator keeps memory organized inside the server and refuses unsafe mo
       url: 'http://curator.test', ready: async () => true,
       ask: async (system, user) => {
         asked.push(system);
+        if (system.includes('Tire dele')) return { lessons: [
+          { type: 'armadilha', title: 'Porta 3001 ocupada pelo Grafana', summary: 'Conflito de porta no deploy', tags: ['deploy'], content: 'Em 20/10/2026 o deploy falhou porque a porta 3001 estava ocupada pelo Grafana; a solução foi mudar o Grafana para a porta 3002.' },
+        ] };
         if (system.includes('separe palavras')) return { content: 'O deploy sem Commit usa getCachedNotifications e naAgencia no servidor.', codigo: ['naAgencia'] };
         if (system.includes('divida')) return { parts: [
           { type: 'regra', title: 'Backup diário', summary: 'Backup às 03h', tags: ['backup'], content: 'Backup diário às 03h desde 20/10/2026 em /backups/full.backup. '.repeat(20) },
@@ -182,6 +185,11 @@ test('the curator keeps memory organized inside the server and refuses unsafe mo
     expect(actions).toEqual(expect.arrayContaining(['arquivou episódio vencido', 'tipo decision → decisao', 'juntou duplicata idêntica', 'dividiu em 2', 'separou palavras grudadas']));
     const status = async (id) => (await db.query('SELECT status, superseded_by, content FROM knowledge_entries WHERE id = $1', [id])).rows[0];
     expect((await status(episode.id)).status).toBe('archived');
+    // The lasting lesson of the expired episode became a memory that points back to it, once.
+    expect(actions).toContain('tirou 1 lição(ões) do episódio vencido');
+    const lesson = (await db.query("SELECT type, source, status FROM knowledge_entries WHERE title = 'Porta 3001 ocupada pelo Grafana'")).rows;
+    expect(lesson).toEqual([{ type: 'armadilha', source: `episodio ${episode.id.slice(0, 8)}`, status: 'active' }]);
+    expect((await db.query('SELECT metadata FROM knowledge_entries WHERE id = $1', [episode.id])).rows[0].metadata.curador.licoes).toHaveLength(1);
     expect((await status('00000000-0000-4000-8000-0000000000a1')).status).toBe('superseded');
     expect((await status(long.id)).status).toBe('superseded');
     expect((await status(glued.id)).content).toBe('O deploy sem Commit usa getCachedNotifications e naAgencia no servidor.');

@@ -143,13 +143,17 @@ Mantém a memória organizada de dentro do servidor, sem depender de agente exte
 
 1. **Manutenção sem modelo:** arquiva episódios vencidos, converte tipos antigos,
    cria resumos que faltam e junta memórias com texto idêntico (substitui a mais velha).
-2. **Trabalho do modelo** (Claude Haiku 5.5 com `ANTHROPIC_API_KEY`): separa palavras
+2. **Trabalho do modelo** (Claude Haiku 5.5 com `ANTHROPIC_API_KEY`): transforma o que
+   continua valendo nos episódios vencidos em até 3 memórias (regra, decisão, fato ou armadilha,
+   com `source` apontando para o episódio; lição que a memória já tem é pulada), separa palavras
    grudadas, tira frases que envelhecem para o estado do projeto e divide memórias
    grandes ou com vários assuntos. Sem a chave, o curador faz só a manutenção sem
    modelo, a não ser que `CURATOR_LLM_URL` aponte para um servidor próprio compatível
    com a API da OpenAI (por exemplo, llama.cpp).
 3. **Travas determinísticas:** nada do modelo é aplicado se faltar algum número, versão,
-   data, caminho, link, nome de variável ou identificador do original; se as partes
+   data, caminho, link, nome de variável ou identificador do original; se uma lição trouxer
+   um dado que o episódio não tem, mais de 30% de palavras novas ou texto que pareça uma ordem
+   para o agente; se as partes
    encolherem para menos de 40%; se alguma parte falhar no lint; ou, na correção de
    palavras grudadas, se mudar qualquer coisa além das palavras apontadas. Recusas ficam
    registradas e a memória só é tentada de novo depois de 7 dias. Na correção de palavras

@@ -143,13 +143,16 @@ Keeps the memory organized from inside the server, without relying on an externa
 
 1. **Maintenance without a model:** archives expired episodes, converts old types,
    writes missing summaries and merges memories with identical text (replacing the older one).
-2. **Model work** (Claude Haiku 5.5 with `ANTHROPIC_API_KEY`): separates words
+2. **Model work** (Claude Haiku 5.5 with `ANTHROPIC_API_KEY`): turns what still holds in
+   expired episodes into up to 3 memories (rule, decision, fact or pitfall, with `source` pointing
+   to the episode; a lesson the memory already has is skipped), separates words
    run together, moves sentences that go stale into the project state and splits memories
    that are large or cover several subjects. Without the key, the curator does only the
    maintenance that needs no model, unless `CURATOR_LLM_URL` points to your own server compatible
    with the OpenAI API (for example, llama.cpp).
 3. **Deterministic safeguards:** nothing from the model is applied if it drops any number, version,
-   date, path, link, variable name or identifier from the original; if the parts
+   date, path, link, variable name or identifier from the original; if a lesson brings a fact
+   the episode lacks, more than 30% new words or text that looks like an order to the agent; if the parts
    shrink to less than 40%; if any part fails lint; or, when fixing words run
    together, if it changes anything besides the flagged words. Rejections are
    logged and the memory is only retried after 7 days. When fixing words run
