@@ -230,7 +230,7 @@ export function createMemory({
         // Between LENGTH_WARN and LENGTH_SPLIT a memory on one subject is fine (the writer was
         // warned already); mixed subjects show up as many_subjects.
         if (p.code === "long" && e.content.length < LENGTH_SPLIT) continue;
-        const severity = p.code === "too_long" || p.code === "many_subjects" ? "alta" : "media";
+        const severity = ["too_long", "many_subjects", "instruction"].includes(p.code) ? "alta" : "media";
         push(p.code, severity, [e], p.params, p.message);
       }
       if (isLegacyType(e.type))

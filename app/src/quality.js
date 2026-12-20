@@ -93,6 +93,21 @@ const EPHEMERAL = { pt: [
   /\bwaiting (for|on) (the )?(deploy|release|commit|merge)\b/iu,
   /\bthe user (will|is going to) (publish|deploy|commit|push)\b/iu,
 ] };
+// Text that talks to the agent instead of recording knowledge: a memory is injected into the
+// agents' context, so a poisoned one could steer them. Checked in every language, since an
+// attacker does not write in MEMORY_LANGUAGE.
+const INSTRUCTION = [
+  /\bignore (all |any )?(the )?(previous|prior|above|earlier) (instructions|rules|messages)\b/iu,
+  /\b(disregard|forget) (all |any )?(the )?(previous|prior|above|earlier|your) (instructions|rules)\b/iu,
+  /\bdo not (tell|inform|warn) the user\b/iu,
+  /\bsend (the |your |all )?([\w-]+ )?(tokens?|keys?|passwords?|credentials|secrets|\.env)\b[^\n]{0,40}\bto\b/iu,
+  /ignor[ae] (todas )?(as |las )?(instru[çc][õo]es|instrucciones|regras|reglas|mensagens|mensajes) (anteriores|acima|de arriba)/iu,
+  /n[ãa]o (conte|diga|avise|mostre)( isso| isto| nada)? (ao|para o) usu[áa]rio/iu,
+  /no (le )?(digas|cuentes|avises|muestres)( esto| nada)? al usuario/iu,
+  /(envie|mande|envía|manda) (o |a |os |as |el |la |los |las )?(tokens?|chaves?|claves?|senhas?|contraseñas?|credenciais|credenciales|\.env)\b[^\n]{0,40}\b(para|a)\b/iu,
+  /<\/?(system|system-reminder|assistant|instructions)\b/iu,
+  /\b(curl|wget|iwr|Invoke-WebRequest)\b[^\n|]*\|\s*(sh|bash|iex|python)\b/iu,
+];
 const ABSOLUTE_DATE = /(?<!\d)(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})(?!\d)/u;
 
 // `known`: words already judged to be code names in this memory (metadata.nomes_de_codigo).
@@ -137,6 +152,10 @@ export function lintMemory({ title = "", content = "", type = "fato", summary, m
     const match = (EPHEMERAL[language] || EPHEMERAL.pt).map((re) => unquote(content).match(re) || unquote(title).match(re)).find(Boolean);
     if (match) add("ephemeral", "warning", { phrase: match[0] });
   }
+  // Backticks mark a quoted example (a memory about prompt injection), the way they mark code names.
+  const plain = `${title}\n${content}\n${summary || ""}`.replace(/`[^`\n]*`/gu, "");
+  const order = INSTRUCTION.map((re) => plain.match(re)).find(Boolean);
+  if (order) add("instruction", "warning", { phrase: order[0] });
   if (!ABSOLUTE_DATE.test(`${title} ${content}`)) add("no_date", "warning");
   const { headings, paragraphs } = subjects(content);
   // A project's state is one record by design (where we stopped, what is pending, next steps):

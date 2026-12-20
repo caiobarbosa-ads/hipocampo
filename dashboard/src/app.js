@@ -81,7 +81,7 @@ const TYPE_HINTS = {
 const STATUS_LABELS = { active: t("Ativa"), archived: t("Arquivada"), superseded: t("Substituída") };
 const ISSUE_LABELS = {
   too_long: t("Grandes demais"), many_subjects: t("Vários assuntos"), duplicate: t("Duplicadas"), many_states: t("Estados repetidos"),
-  conflict: t("Contradições"), glued_words: t("Palavras grudadas"), ephemeral: t("Frases que envelhecem"), long: t("Longas"),
+  conflict: t("Contradições"), glued_words: t("Palavras grudadas"), ephemeral: t("Frases que envelhecem"), instruction: t("Parecem ordens"), long: t("Longas"),
   expired_episode: t("Episódios vencidos"), no_vector: t("Sem vetor"), summary_long: t("Resumo longo"), legacy_type: t("Tipo antigo"),
   unverified: t("Sem confirmação"), never_used: t("Nunca usadas"),
 };
