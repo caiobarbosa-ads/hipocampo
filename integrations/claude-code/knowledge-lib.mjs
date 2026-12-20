@@ -137,8 +137,13 @@ const MAX_SHOWN = 3;
 
 // Another project's memory must clearly answer (OTHER_MIN) to interrupt; its state never answers here.
 const OTHER_MIN = Number(process.env.KNOWLEDGE_HOOK_OTHER_MIN_SCORE) || 0.8;
+// The local reranker often scores a reworded question low but puts the right memory far ahead of
+// the rest: the first result also counts when its lead (logit over the second) reaches MIN_LEAD.
+const MIN_LEAD = Number(process.env.KNOWLEDGE_HOOK_MIN_LEAD) || 5;
 export function pick(results, seen, minScore = MIN_SCORE) {
-  return (results || []).filter((r) => (r.score ?? 0) >= (r.other_project ? Math.max(minScore, OTHER_MIN) : minScore)
+  const clear = (r, i) => (r.score ?? 0) >= (r.other_project ? Math.max(minScore, OTHER_MIN) : minScore)
+    || (i === 0 && !r.other_project && (r.lead ?? 0) >= MIN_LEAD && (r.score ?? 0) >= 0.01);
+  return (results || []).filter((r, i) => clear(r, i)
     && !seen.includes(r.id) && !(r.other_project && r.type === "estado")).slice(0, MAX_SHOWN);
 }
 

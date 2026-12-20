@@ -4,7 +4,7 @@
 // than --min of the answerable questions, when a replaced memory comes before the one that replaced
 // it, or when the hooks would show a memory for more than --max-false of the questions nothing answers.
 // Run it on a throwaway installation.
-// Usage: node scripts/search-quality.mjs [--app=http://127.0.0.1:3001] [--min=0.9] [--max-false=0.2] [--hook-score=0.6]
+// Usage: node scripts/search-quality.mjs [--app=http://127.0.0.1:3001] [--min=0.9] [--max-false=0.2] [--hook-score=0.6] [--hook-lead=5]
 // Reads MCP_API_KEY from .env (or the environment) and never prints it.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,8 @@ const MIN = Number(arg("min", "0.9"));
 const MAX_FALSE = Number(arg("max-false", "0.2"));
 // The hooks show a memory only at or above this score (KNOWLEDGE_HOOK_MIN_SCORE).
 const HOOK_SCORE = Number(arg("hook-score", "0.6"));
+// ...or, for the first result of the own project, when it leads the second by this much (KNOWLEDGE_HOOK_MIN_LEAD).
+const HOOK_LEAD = Number(arg("hook-lead", "5"));
 const envFile = fileURLToPath(new URL("../.env", import.meta.url));
 const env = existsSync(envFile) ? Object.fromEntries(readFileSync(envFile, "utf8")
   .split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])) : process.env;
@@ -57,6 +59,8 @@ for (const c of data.cases) {
     ...c, rank, replacedFirst: replaced.some((r) => r > 0 && (rank === 0 || r < rank)),
     // Reranker score of the right memory, and the best score among the results (null without a reranker).
     score: rank ? results[rank - 1].rerank_score ?? null : null, top: results[0]?.rerank_score ?? null,
+    // How far the first result leads the second (local reranker only), and whether it is another project's.
+    lead: results[0]?.lead ?? null, firstOther: Boolean(c.home && results[0] && ![c.home, "global"].includes(results[0].project)),
   });
 }
 
@@ -73,8 +77,10 @@ const answerable = rows.filter((r) => r.expected);
 const unanswerable = rows.filter((r) => !r.expected);
 const scored = rows.some((r) => r.top !== null);
 // The hooks would show the right memory: in the top 3 with a score at or above the threshold.
-const shown = (r, t) => inTop3(r) && (r.score ?? 0) >= t;
-const falseAlarm = (r, t) => (r.top ?? 0) >= t;
+// Same rule as pick() in integrations/claude-code/knowledge-lib.mjs.
+const byLead = (r) => !r.firstOther && (r.lead ?? 0) >= HOOK_LEAD && Math.round((r.top ?? 0) * 100) >= 1;
+const shown = (r, t) => inTop3(r) && ((r.score ?? 0) >= t || (r.rank === 1 && byLead(r)));
+const falseAlarm = (r, t) => (r.top ?? 0) >= t || byLead(r);
 
 console.log("\nkind              questions  top 1  top 3");
 for (const kind of [...new Set(answerable.map((r) => r.kind)), "all"]) {
@@ -93,9 +99,9 @@ console.log(`all: top 1 for ${hits1}/${answerable.length} (95% interval ${pct(lo
 
 if (scored && unanswerable.length) {
   // What the hooks would do at each threshold: show the right memory, or show something when nothing answers.
-  console.log(`\nhook threshold  right memory shown  shown when nothing answers (${unanswerable.length} questions)`);
+  console.log(`\nhook threshold (lead ${HOOK_LEAD})  right memory shown  shown when nothing answers (${unanswerable.length} questions)`);
   for (const t of [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
-    console.log(`${t.toFixed(2).padStart(14)}  ${pct(answerable.filter((r) => shown(r, t)).length / answerable.length).padStart(18)}  ${pct(unanswerable.filter((r) => falseAlarm(r, t)).length / unanswerable.length).padStart(26)}`);
+    console.log(`${t.toFixed(2).padStart(23)}  ${pct(answerable.filter((r) => shown(r, t)).length / answerable.length).padStart(18)}  ${pct(unanswerable.filter((r) => falseAlarm(r, t)).length / unanswerable.length).padStart(26)}`);
   }
 }
 for (const r of answerable.filter((r) => !inTop3(r))) console.log(`outside the top 3 (${r.rank || "not found"}): "${r.query}"`);
@@ -107,4 +113,4 @@ for (const r of rows.filter((r) => r.replacedFirst)) failures.push(`a replaced m
 const alarms = scored ? unanswerable.filter((r) => falseAlarm(r, HOOK_SCORE)).length : 0;
 if (unanswerable.length && alarms / unanswerable.length > MAX_FALSE) failures.push(`the hooks would show a memory for ${pct(alarms / unanswerable.length)} of the questions nothing answers, above ${pct(MAX_FALSE)}`);
 if (failures.length) { console.error(`\nFAILED: ${failures.join("; ")}`); process.exit(1); }
-console.log(`\nok: top 3 for ${pct(hits3 / answerable.length)} of ${answerable.length} answerable questions; replaced memories never come first${unanswerable.length ? `; the hooks stay silent for ${unanswerable.length - alarms} of ${unanswerable.length} questions nothing answers` : ""}`);
+console.log(`\nok: top 3 for ${pct(hits3 / answerable.length)} of ${answerable.length} answerable questions; replaced memories never come first${unanswerable.length ? `; the hooks stay silent for ${unanswerable.length - alarms} of ${unanswerable.length} questions nothing answers` : ""}${scored ? `; the hooks show the right memory for ${pct(answerable.filter((r) => shown(r, HOOK_SCORE)).length / answerable.length)} of the answerable ones` : ""}`);

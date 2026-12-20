@@ -91,3 +91,12 @@ test("a per-search budget falls back to RRF order without slowing other searches
   assert.equal(normal.ranking, "rrf+rerank");
   assert.equal(normal.timings.reranked, 4);
 });
+
+test("with lead on, the first result says how far ahead of the second it is, in logits", async () => {
+  const world = fakeWorld({ byQuery: { "pergunta": ["a", "b", "c"] }, relevance: { a: 0.5, b: 0.01, c: 0.001 } });
+  const on = await createRetriever({ ...world, lead: true, log: () => {} })({ query: "pergunta" });
+  assert.equal(on.results[0].lead, 4.6); // logit(0.5) - logit(0.01)
+  assert.equal(on.results[1].lead, undefined);
+  const off = await createRetriever({ ...world, log: () => {} })({ query: "pergunta" });
+  assert.equal(off.results[0].lead, undefined);
+});

@@ -66,6 +66,14 @@ test("another project's memory interrupts only when it clearly answers", () => {
   assert.deepEqual(pick([other("eeeeeeee", 0.7), other("ffffffff", 0.8), { id: "gggggggg", score: 0.6, type: "fato" }], []).map((r) => r.id), ["ffffffff", "gggggggg"]);
 });
 
+test("a low-scored first result far ahead of the rest is shown, only from the own project", () => {
+  const r = (id, score, lead, extra = {}) => ({ id, score, lead, type: "fato", project: "meu", ...extra });
+  assert.deepEqual(pick([r("aaaaaaaa", 0.07, 6), r("bbbbbbbb", 0.01)], []).map((x) => x.id), ["aaaaaaaa"]);
+  assert.deepEqual(pick([r("aaaaaaaa", 0.07, 3)], []), []); // not far enough ahead
+  assert.deepEqual(pick([r("aaaaaaaa", 0, 9)], []), []); // the reranker sees no match at all
+  assert.deepEqual(pick([r("aaaaaaaa", 0.07, 9, { project: "outro", other_project: true })], []), []);
+});
+
 test("Codex and Antigravity transcripts are read too", () => {
   const codex = (name, input) => JSON.stringify({ type: "response_item", payload: { type: "custom_tool_call", name, input } });
   assert.deepEqual(sessionWork([codex("exec", 'text(await tools.apply_patch("*** Begin Patch"))')]), { changed: true, saved: false });

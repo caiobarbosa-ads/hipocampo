@@ -192,7 +192,7 @@ const reranker = RERANKER_MODE === "haiku" ? createHaikuReranker({ haiku, model:
   : RERANKER_MODE === "local" ? createReranker({ model: RERANK_MODEL, dtype: RERANK_DTYPE, maxLength: RERANK_MAX_LENGTH }) : null;
 const search = createRetriever({
   pool, embed, reranker, candidates: RERANK_CANDIDATES, rerankBudgetMs: RERANK_BUDGET_MS,
-  rewriter: QUERY_REWRITE ? createQueryRewriter({ haiku }) : null, rewriteBelow: QUERY_REWRITE_BELOW,
+  rewriter: QUERY_REWRITE ? createQueryRewriter({ haiku }) : null, rewriteBelow: QUERY_REWRITE_BELOW, lead: RERANKER_MODE === "local",
 });
 const supersede = createSupersede({ pool });
 

@@ -3,6 +3,7 @@ import { buildSearchQuery, createQueryCache, passageFor, rerankDocument, RERANK_
 const DAY = 86400000;
 // Memories nobody confirmed for this long are shown as "check before trusting".
 export const STALE_DAYS = 90;
+const logit = (p) => { const q = Math.min(Math.max(p, 1e-6), 1 - 1e-6); return Math.log(q / (1 - q)); };
 
 // Two stages: hybrid retrieval (passages + whole memories, fused by RRF) proposes candidates,
 // then the cross-encoder reranker reorders them by reading question and passage together.
@@ -15,7 +16,10 @@ export const STALE_DAYS = 90;
 // finds something better. input.rewrite === false skips this step (benchmarks compare both ways).
 // Benchmarks may also override, per search, input.candidates, input.votes and input.rewriteBelow;
 // input.budgetMs gives one search (the hooks' fast mode) its own time limit, without teaching the cost model.
-export function createRetriever({ pool, embed, reranker = null, candidates = 8, waitForReranker = false, rerankBudgetMs = 0, rewriter = null, rewriteBelow = 0, rewriteExtra = 8, log = console.error }) {
+// lead: the reranker scores are probabilities (sigmoid of a logit), so the first result gets
+// lead = its logit minus the second's. The local model often puts a paraphrase first with a low
+// score but far ahead of the rest; the hooks use the lead to show it. Haiku's votes are not logits.
+export function createRetriever({ pool, embed, reranker = null, candidates = 8, waitForReranker = false, rerankBudgetMs = 0, rewriter = null, rewriteBelow = 0, rewriteExtra = 8, lead = false, log = console.error }) {
   const cachedQuery = createQueryCache();
   // Moving average of reranker milliseconds per candidate on this machine.
   let costPerCandidate = null;
@@ -148,6 +152,9 @@ export function createRetriever({ pool, embed, reranker = null, candidates = 8, 
       // The passage that matched, so callers see why a long memory was returned.
       passage: semantic_passage || lexical_passage ? passageFor({ semantic_passage, lexical_passage }) : null,
     }));
+    if (lead && ranking === "rrf+rerank" && results.length > 1 && results[1].rerank_score != null) {
+      results[0].lead = Math.round((logit(results[0].rerank_score) - logit(results[1].rerank_score)) * 10) / 10;
+    }
     return { results, ranking, timings };
   };
 }

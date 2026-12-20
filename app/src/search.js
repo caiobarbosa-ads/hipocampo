@@ -183,6 +183,7 @@ export function compactResult(row, home, passageChars = 600) {
     summary: row.summary || undefined,
     passage: passage.length > passageChars ? `${passage.slice(0, passageChars)}…` : passage,
     score: row.rerank_score == null ? undefined : Math.round(row.rerank_score * 100) / 100,
+    ...(row.lead != null ? { lead: row.lead } : {}),
     age_days: row.age_days,
     ...(row.stale ? { stale: true } : {}),
   };
