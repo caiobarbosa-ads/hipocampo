@@ -289,3 +289,55 @@ test("the project's text stays under the cap at the server's limits and the rule
     server.close();
   }
 });
+
+test("the stop hook, end to end, asks once to save and only when it should", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "stop-hook-"));
+  const transcript = path.join(dir, "t.jsonl");
+  const env = { ...process.env, KNOWLEDGE_MCP_TOKEN: "k", TEMP: dir, TMP: dir, TMPDIR: dir };
+  const run = (id, client) => {
+    const input = client === "antigravity"
+      ? { conversationId: id, workspacePaths: [dir], transcriptPath: transcript, hookEventName: "Stop" }
+      : { session_id: id, cwd: dir, transcript_path: transcript, hook_event_name: "Stop" };
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL("knowledge-stop.mjs", import.meta.url)), `--client=${client}`], { input: JSON.stringify(input), env, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout ? JSON.parse(r.stdout).decision : null;
+  };
+  const codex = (type, name, input) => JSON.stringify({ type: "response_item", payload: { type, name, input } });
+  const agy = (name, args) => JSON.stringify({ type: "PLANNER_RESPONSE", tool_calls: [{ name, args }] });
+  const save = use("mcp__knowledge__knowledge_state", { project: "p", content: "onde\u2028parou" });
+  const agySave = agy("call_mcp_tool", { Arguments: '{"content":"x"}', ToolName: '"knowledge_state"' });
+  const codexSave = codex("custom_tool_call", "exec", 'tools.mcp__knowledge__knowledge_state({project:"p", content:"x"})');
+  const cases = [
+    ["changed", "claude", [use("Edit", {})], "block"],
+    ["changed and saved", "claude", [use("Edit", {}), save], null],
+    ["nothing changed", "claude", [use("Read", {})], null],
+    ["U+2028 inside a line", "claude", [use("Edit", { new_string: "a\u2028b" })], "block"],
+    ["line longer than a chunk, then saved", "claude", [use("Edit", { new_string: "é😀".repeat(500_000) }), save], null],
+    ["line longer than a chunk", "claude", [use("Edit", { new_string: "é😀".repeat(500_000) })], "block"],
+    ["Codex changed", "codex", [codex("custom_tool_call", "exec", 'tools.apply_patch("x")')], "block"],
+    ["Codex committed", "codex", [codex("function_call", "shell", "git commit -m x")], "block"],
+    ["Codex saved", "codex", [codex("custom_tool_call", "exec", 'tools.apply_patch("x")'), codexSave], null],
+    ["Antigravity changed", "antigravity", [agy("edit_file", { Path: "a" })], "continue"],
+    ["Antigravity saved", "antigravity", [agy("edit_file", { Path: "a" }), agySave], null],
+  ];
+  try {
+    for (const [i, [name, client, lines, expected]] of cases.entries()) {
+      for (const end of ["", "\n"]) {
+        fs.writeFileSync(transcript, lines.join("\n") + end);
+        assert.equal(run(`s${i}${end.length}`, client), expected, name);
+      }
+    }
+    fs.writeFileSync(transcript, use("Edit", {}));
+    assert.equal(run("once", "claude"), "block");
+    assert.equal(run("once", "claude"), null); // one reminder per session
+    fs.rmSync(transcript);
+    assert.equal(run("missing", "claude"), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

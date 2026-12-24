@@ -11,9 +11,23 @@ async function main() {
   if (input.stop_hook_active || !input.transcript_path) return;
   const session = readSession(input.session_id);
   if (session.askedToSave) return;
-  let lines;
-  try { lines = fs.readFileSync(input.transcript_path, "utf8").split("\n"); } catch { return; }
-  const { changed, saved } = sessionWork(lines);
+  // In pieces: transcripts pass 500 MB, more than one string can hold. Not readline: it also breaks at U+2028, which JSON leaves raw.
+  let changed = false, saved = false, rest = "";
+  const read = (line) => {
+    if (!line.includes('"tool_use"') && !line.includes("_call")) return;
+    const work = sessionWork([line]);
+    changed ||= work.changed;
+    saved ||= work.saved;
+  };
+  try {
+    for await (const chunk of fs.createReadStream(input.transcript_path, { encoding: "utf8", highWaterMark: 1 << 20 })) {
+      const lines = (rest + chunk).split("\n");
+      rest = lines.pop();
+      lines.forEach(read);
+      if (saved) return;
+    }
+  } catch { return; }
+  read(rest);
   if (!changed || saved) return;
   writeSession(input.session_id, { ...session, askedToSave: true });
   const project = projectSlug(input.cwd || process.cwd());
