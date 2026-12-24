@@ -37,5 +37,5 @@ Generated from project sources at 2026-12-24T14:24:03.566Z.
 
 ## Decisions
 
-- 24/12/2026: tela Regras globais na direção A (lista em três grupos: Inteira, Só o título, Não enviar), com cartão do espaço usado e seletor de três opções por regra. Escolhida pelo Caio.
+- 24/12/2026: tela Regras globais na direção A (lista em três grupos: Inteira, Só o título, Não enviar), com cartão do espaço usado e seletor de três opções por regra.
 
