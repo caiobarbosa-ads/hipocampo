@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { serveAsset, watchCsp } from "./assets-helper.js";
 import { sampleShot } from "./sample-shot.js";
+import { buildSheet, MODE_TAGS } from "../../app/src/rules.js";
 
 // Every screen test runs under the production CSP; none may trip it.
 let csp = [];
@@ -41,6 +42,7 @@ async function fixture(page, { session = true, lastBackup = null } = {}) {
   const calls = { patch: [], post: [], supersede: [], curatorRun: 0, external: [] };
   csp = await watchCsp(page);
   let loggedIn = session;
+  const rules = Array.from({ length: 4 }, (_, i) => ({ id: `1000000${i}-aaaa-4bbb-8ccc-000000000000`, title: `Regra ${i + 1} <b>`, summary: `Resumo ${i + 1}`, content: "x".repeat(6000), tags: i ? [] : ["sempre"] }));
   page.on("request", (r) => {
     const host = new URL(r.url()).host;
     if (host !== "app.test") calls.external.push(r.url());
@@ -58,6 +60,11 @@ async function fixture(page, { session = true, lastBackup = null } = {}) {
     }
     if (p === "/dashboard/logout") return (loggedIn = false), route.fulfill({ json: { ok: true } });
     if (!loggedIn) return route.fulfill({ status: 401, json: { error: "unauthorized" } });
+    if (p.startsWith("/dashboard/api/rules")) {
+      const rule = rules.find((r) => p.endsWith(r.id));
+      if (rule) rule.tags = [MODE_TAGS[JSON.parse(req.postData()).mode]].filter(Boolean);
+      return route.fulfill({ json: buildSheet(rules) });
+    }
     if (p.endsWith("/session")) return route.fulfill({ json: { ok: true } });
     if (p.endsWith("/filters")) return route.fulfill({ json: { projects, types: ["armadilha", "decisao", "fato", "regra"] } });
     if (p.endsWith("/overview")) return route.fulfill({ json: overview });
@@ -110,7 +117,7 @@ test("login lands on the library; Memórias, Saúde, Backup and Instalação are
   await page.locator("#loginKey").fill("segredo-de-teste");
   await page.locator("#loginKey").press("Enter");
   await expect(page.locator("#pageTitle")).toHaveText("Memórias");
-  await expect(page.locator(".rail-nav a")).toHaveText([/Memórias/, /Saúde/, /Backup/, /Instalação/]);
+  await expect(page.locator(".rail-nav a")).toHaveText([/Memórias/, /Regras globais/, /Saúde/, /Backup/, /Instalação/]);
   await expect(page.locator("#navCount")).toHaveText("12");
   await expect(page.locator("#railStatus")).toContainText("42 ms");
   // Old links to the removed screens fall back to the library.
@@ -230,6 +237,39 @@ test("health: backup warning follows the age of the last backup", async ({ page 
   await expect(page.locator("#backupState")).toContainText("há 10 dias");
 });
 
+test("global rules: change how a rule is sent, undo, over the limit, search, sheet and phone", async ({ page, browserName }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("http://app.test/#/regras");
+  const group = (mode) => page.locator(`section[aria-labelledby="rg-${mode}"]`);
+  const pick = (title, option) => page.getByRole("group", { name: `Como enviar: ${title}` }).getByRole("radio", { name: option }).check({ force: true });
+  await expect(page.locator("#navRules")).toHaveText("4");
+  await expect(group("whole").locator(".rg-row")).toHaveCount(1);
+  await expect(page.locator("#rgSpace")).toContainText("Cabe com folga");
+  await pick("Regra 2 <b>", "Só o título");
+  await expect(group("title")).toContainText("Regra 2 <b>");
+  await expect(page.locator("#toast")).toContainText("Agora: Só o título");
+  await expect(group("title").getByRole("radio", { name: "Só o título" })).toBeFocused();
+  await page.locator("#toastAction").click();
+  await expect(group("title").locator(".rg-row")).toHaveCount(0);
+  // The second 6,000 character rule does not fit whole: the screen says so and names it.
+  await pick("Regra 3 <b>", "Inteira");
+  await expect(page.locator("#rgSpace")).toContainText("Não cabe tudo");
+  await expect(page.locator(".rg-warn")).toContainText("Regra 3 <b>");
+  await page.locator("#rgSheetBtn").click();
+  await expect(page.locator("#rgSheet")).toContainText("10000002 · Regra 3 <b>");
+  await page.locator("#rgDlgClose").click();
+  await page.locator("#rgQ").fill("resumo 4");
+  await expect(page.locator(".rg-row")).toHaveCount(1);
+  await page.locator(".rg-open").click();
+  await expect(page.locator(".rg-text p")).toHaveText("x".repeat(6000));
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await sampleShot(page, { path: `test-results/app-rules-${browserName}.png`, animations: "disabled" });
+  await page.locator(".rg-text a").click();
+  await expect(page.locator("#pageTitle")).toHaveText("Memórias");
+});
+
 test("palette, keyboard routes, light layout and phone layout", async ({ page, browserName }) => {
   await fixture(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -287,7 +327,7 @@ test("language: the browser language picks Spanish, the footer switches to Engli
   await page.locator("#loginKey").fill("segredo-de-teste");
   await page.locator("#loginKey").press("Enter");
   await expect(page.locator("#pageTitle")).toHaveText("Memorias");
-  await expect(page.locator(".rail-nav a")).toHaveText([/Memorias/, /Salud/, /Backup/, /Instalación/]);
+  await expect(page.locator(".rail-nav a")).toHaveText([/Memorias/, /Reglas globales/, /Salud/, /Backup/, /Instalación/]);
   await expect(page.locator('.page-foot [data-lang="es"]')).toHaveAttribute("aria-pressed", "true");
   await sampleShot(page, { path: `test-results/app-es-${browserName}.png`, animations: "disabled", fullPage: true });
   await page.locator('.page-foot [data-lang="en"]').click();

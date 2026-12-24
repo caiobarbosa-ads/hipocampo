@@ -293,6 +293,16 @@ app.patch("/dashboard/api/knowledge/:id", auth, async (req, res) => {
   catch (e) { res.status(e.status || 400).json({ error: e.message }); }
 });
 
+// The global rules sheet is built by the Hipocampo server: the same text the hook gives the agents.
+app.get("/dashboard/api/rules", auth, async (_req, res) => {
+  try { res.json(await proxyKnowledge("/api/rules")); }
+  catch (e) { res.status(e.status || 502).json({ error: e.message }); }
+});
+app.put("/dashboard/api/rules/:id", auth, async (req, res) => {
+  try { res.json(await proxyKnowledge(`/api/rules/${encodeURIComponent(req.params.id)}`, { method: "PUT", body: JSON.stringify({ mode: req.body?.mode }) })); }
+  catch (e) { res.status(e.status || 502).json({ error: e.message }); }
+});
+
 // Deletion goes straight to the database. There is no external embedding to clean up: it lives in the row itself.
 app.delete("/dashboard/api/knowledge/:id", auth, async (req, res) => {
   try {

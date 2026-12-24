@@ -4,6 +4,7 @@ import {
   TYPES, TYPE_NAMES, EPISODE_DAYS, normalizeType, isLegacyType, lintMemory, deriveSummary, normalizeTags, conflictingFacts,
   citesEachOther, LENGTH_SPLIT, projectSlug, similarProjects,
 } from "./quality.js";
+import { buildSheet, MODE_TAGS } from "./rules.js";
 import { msg } from "./messages.js";
 import { MEMORY_LANGUAGE } from "./lang.js";
 
@@ -190,7 +191,7 @@ export function createMemory({
          WHERE project = $1 AND status = 'active' AND type <> 'estado'
          ORDER BY (type IN ('regra', 'decisao', 'armadilha')) DESC, importance DESC, updated_at DESC LIMIT 12`, [name],
       );
-      // Global rules tagged "sempre" (how to work with the owner) go to every session, whatever the project.
+      // Kept for hooks installed before the rules had their own sheet (rules() below). Global rules tagged "sempre" (how to work with the owner) go to every session, whatever the project.
       const always = await pool.query(
         `SELECT id, title, content FROM knowledge_entries
          WHERE project = 'global' AND status = 'active' AND type = 'regra' AND 'sempre' = ANY(tags)
@@ -205,6 +206,25 @@ export function createMemory({
       return { action: "updated", ...row, warnings };
     }
     return write({ ...fields, decision: "create" });
+  }
+
+  // The global rules sheet, with every active global rule and how it travels (rules.js).
+  async function rules() {
+    const { rows } = await pool.query(
+      `SELECT id, title, summary, content, tags FROM knowledge_entries
+       WHERE project = 'global' AND status = 'active' AND type = 'regra' ORDER BY importance DESC, created_at DESC, id`,
+    );
+    return buildSheet(rows);
+  }
+
+  async function setRule(id, mode) {
+    const { rows } = await pool.query(
+      "SELECT tags, updated_at FROM knowledge_entries WHERE id = $1 AND project = 'global' AND status = 'active' AND type = 'regra'", [id],
+    );
+    if (!rows[0]) throw new MemoryError(msg("error.not_found"), 404);
+    const kept = (rows[0].tags || []).filter((tag) => !Object.values(MODE_TAGS).includes(tag));
+    await updateKnowledge(id, { tags: [MODE_TAGS[mode], ...kept].filter(Boolean) }, { expectedUpdatedAt: rows[0].updated_at });
+    return rules();
   }
 
   // Curation queue: everything that needs a human or agent decision, with a suggested action.
@@ -286,5 +306,5 @@ export function createMemory({
     );
   }
 
-  return { write, state, review, markRetrieved, prepare };
+  return { write, state, rules, setRule, review, markRetrieved, prepare };
 }

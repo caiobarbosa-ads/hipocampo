@@ -27,6 +27,8 @@ La búsqueda está en el MCP y en la API (`/api/search`); el panel no la llama.
   estado, orden), exportación de la selección en JSON o Markdown y el lector al lado: editar,
   confirmar que sigue vigente (`verified: true`), archivar o reactivar, **Sustituida por…** (la
   paleta elige la vigente), relacionadas por vector, detalles e historial de versiones.
+- **Reglas globales** (`#/regras`): cómo llega cada regla del proyecto `global` a los agentes al empezar la
+  sesión (entera, solo el título o no enviar), el espacio usado y el texto exacto que recibe el agente.
 - **Salud** (`#/saude`): puntuación de salud; cola de curaduría en pestañas por problema y por
   proyecto (abrir, mantener una de dos duplicadas, confirmar); curador automático (modelo,
   horario, última ejecución, **Ejecutar ahora**); sistema (API, latencia, modelo de vectores,

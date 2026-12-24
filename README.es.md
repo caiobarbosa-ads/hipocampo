@@ -11,7 +11,7 @@ Memoria de largo plazo para agentes de IA. Claude Code, Codex y Antigravity guar
 ## Qué incluye
 
 - **Servidor MCP y API** (`app/`): guarda las memorias en PostgreSQL con pgvector y busca por significado y por texto a la vez. Los vectores se calculan en tu propia computadora (modelo BGE-M3), sin enviar nada afuera.
-- **Panel web** (`dashboard/`): pantallas Memorias, Salud, Backup e Instalación, en portugués, español e inglés.
+- **Panel web** (`dashboard/`): pantallas Memorias, Reglas globales, Salud, Backup e Instalación, en portugués, español e inglés.
 - **Integración con los agentes** (`integrations/claude-code/`): hooks que traen las memorias adecuadas a la conversación y reglas que enseñan al agente a escribir buenas memorias.
 - **Curador automático**: cada noche archiva lo que venció y ordena memorias grandes o mal escritas, sin borrar nunca nada.
 

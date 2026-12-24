@@ -14,6 +14,7 @@ import { createChunkIndexer } from "./chunk.js";
 import { createReranker } from "./rerank.js";
 import { createRetriever } from "./retrieval.js";
 import { createMemory, MemoryError } from "./memory.js";
+import { MODE_TAGS } from "./rules.js";
 import { createCurator, createLlm } from "./curator.js";
 import { createHaiku, createHaikuReranker, createContextualizer, createQueryRewriter } from "./haiku.js";
 import { TYPES, TYPE_NAMES, normalizeType, lintMemory, projectSlug, parseProjectAliases, folderProject } from "./quality.js";
@@ -592,10 +593,24 @@ app.get("/api/state/:project", auth, async (req, res) => {
   }
 });
 
+// The global rules sheet: the knowledge-rules hook uses `text`, the dashboard the whole answer.
+app.get("/api/rules", auth, async (_req, res) => {
+  try { res.json(await memory.rules()); }
+  catch (error) { res.status(error.status || 500).json(errorBody(error)); }
+});
+app.put("/api/rules/:id", auth, async (req, res) => {
+  try {
+    const { id, mode } = z.object({ id: z.string().uuid(), mode: z.enum(Object.keys(MODE_TAGS)) }).parse({ id: req.params.id, mode: req.body?.mode });
+    res.json(await memory.setRule(id, mode));
+  } catch (error) {
+    res.status(error.status || 400).json(errorBody(error));
+  }
+});
+
 // Files of the new-PC installer (Instalação tab): install.mjs, the hooks and the memory rules.
 // In the image they sit in /integrations (compose additional context); in the repo, two folders up as well.
 const INSTALL_DIR = new URL("../../integrations/claude-code/", import.meta.url);
-const INSTALL_FILES = new Set(["install.mjs", "knowledge-lib.mjs", "knowledge-session-start.mjs", "knowledge-prompt.mjs", "knowledge-stop.mjs", "regras-knowledge.md"]);
+const INSTALL_FILES = new Set(["install.mjs", "knowledge-lib.mjs", "knowledge-session-start.mjs", "knowledge-rules.mjs", "knowledge-prompt.mjs", "knowledge-stop.mjs", "regras-knowledge.md"]);
 app.get("/api/install/:name", auth, (req, res) => {
   if (!INSTALL_FILES.has(req.params.name)) return res.status(404).json({ error: "not found" });
   try {

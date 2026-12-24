@@ -104,6 +104,7 @@ const S = {
   system: null,
   route: "",
   lib: { q: "", project: "", type: "", status: "active", order: "updated", items: [], total: 0, selected: "" },
+  rules: null,
   health: null,
   curator: null,
   healthKind: "",
@@ -246,6 +247,7 @@ async function startApp() {
   hydrateIcons($("#paletteBack"));
   renderRail();
   refreshSystem();
+  loadRules().catch(() => {}); // only the count in the navigation; the screen loads its own and shows errors
   route();
 }
 
@@ -277,8 +279,8 @@ async function refreshSystem() {
 setInterval(() => !document.hidden && !$("#app").hidden && refreshSystem(), 30000);
 
 /* ---------- Router ---------- */
-const ROUTES = { memorias: t("Memórias"), saude: t("Saúde da memória"), backup: t("Backup"), instalacao: t("Instalação") };
-const LABELS = { memorias: t("Biblioteca"), saude: t("Curadoria"), backup: t("Dados"), instalacao: t("PC novo") };
+const ROUTES = { memorias: t("Memórias"), regras: t("Regras globais"), saude: t("Saúde da memória"), backup: t("Backup"), instalacao: t("Instalação") };
+const LABELS = { memorias: t("Biblioteca"), regras: t("Todo agente, todo projeto"), saude: t("Curadoria"), backup: t("Dados"), instalacao: t("PC novo") };
 const libLead = () => (S.lib.project ? t("Só o projeto {project}, do mais recente ao mais antigo.", { project: S.lib.project }) : t("Tudo o que os agentes guardaram, do mais recente ao mais antigo."));
 function go(hash) {
   if (location.hash === hash) route();
@@ -305,6 +307,7 @@ function route() {
   $("#rail").classList.remove("is-open");
   $("#menuBtn").setAttribute("aria-expanded", "false");
   if (page === "memorias") renderLibrary(changed, id ? safeDecode(id) : "");
+  if (page === "regras" && changed) renderRules();
   if (page === "saude") renderHealth(true);
   if (page === "backup" && changed) renderBackup();
   if (page === "instalacao" && changed) renderInstall();
@@ -518,6 +521,114 @@ async function refreshAfterChange(id) {
 }
 function openMemory(id) {
   go(`#/memorias/${encodeURIComponent(id)}`);
+}
+
+/* ================= Regras globais ================= */
+// How a rule reaches the agent. The server decides what fits and builds the text (app/src/rules.js).
+const RULE_MODES = [
+  ["whole", t("Inteira"), t("O agente recebe o texto completo e segue sempre.")],
+  ["title", t("Só o título"), t("O agente vê que a regra existe e abre o texto quando o assunto aparecer.")],
+  ["none", t("Não enviar"), t("Fica guardada. O agente só encontra se pesquisar.")],
+];
+const ruleModeLabel = (mode) => RULE_MODES.find(([key]) => key === mode)[1];
+const rulesView = { q: "", open: new Set() };
+let rulesQueue = Promise.resolve();
+function setRules(data) {
+  S.rules = data;
+  $("#navRules").textContent = fmt.format(data.rules.length);
+}
+async function loadRules() {
+  setRules(await api("/dashboard/api/rules"));
+}
+async function renderRules() {
+  $("#pageMeta").textContent = t("Escolha o que cada agente lê ao começar uma sessão, em qualquer projeto.");
+  rulesView.q = "";
+  $("#main").innerHTML = `<div class="reader-empty">${core("thinking", 72, t("Lendo as regras globais"))}</div>`;
+  try {
+    setRules(await api("/dashboard/api/rules", { signal: pageSignal() }));
+  } catch (e) {
+    if (isAbort(e)) return;
+    $("#main").innerHTML = `<div class="reader-empty">${icon("alert", 28)}<p>${esc(t("Não foi possível ler as regras globais: {error}", { error: e.message }))}</p>${btn(t("Tentar de novo"), { attrs: 'id="rulesRetry"' })}</div>`;
+    $("#rulesRetry").onclick = renderRules;
+    return;
+  }
+  $("#main").innerHTML = `<section class="rg-space" id="rgSpace" aria-label="${t("Espaço da folha")}"></section>
+    <div class="rg-tools"><div class="as-input-wrap rg-search">${icon("search")}<label class="sr-only" for="rgQ">${t("Buscar regra")}</label><input class="as-input" id="rgQ" type="search" placeholder="${esc(t("Buscar entre {n} regras", { n: fmt.format(S.rules.rules.length) }))}" /></div>${btn(t("Ver a folha do agente"), { size: "md", attrs: 'id="rgSheetBtn"' })}</div>
+    <div id="rgGroups"></div>
+    <dialog class="rg-dlg" id="rgDlg" aria-labelledby="rgDlgTitle"><header><h2 id="rgDlgTitle">${t("A folha que o agente recebe.")}</h2>${btn(t("Fechar"), { attrs: 'id="rgDlgClose"' })}</header><div class="rg-sheet" id="rgSheet" tabindex="0"></div></dialog>`;
+  $("#rgQ").oninput = (e) => {
+    rulesView.q = e.target.value.trim();
+    drawRuleGroups();
+  };
+  $("#rgSheetBtn").onclick = () => {
+    $("#rgSheet").textContent = S.rules.text || t("Vazia: nenhuma regra é enviada.");
+    $("#rgDlg").showModal();
+  };
+  $("#rgDlgClose").onclick = () => $("#rgDlg").close();
+  $("#rgGroups").onclick = (e) => {
+    const button = e.target.closest("[data-open]");
+    if (!button) return;
+    const { open: id } = button.dataset;
+    rulesView.open.delete(id) || rulesView.open.add(id);
+    drawRuleGroups();
+    $(`[data-open="${id}"]`).focus({ preventScroll: true });
+  };
+  $("#rgGroups").onchange = (e) => changeRule(e.target.name, e.target.value);
+  drawRules();
+}
+function drawRules() {
+  drawRuleSpace();
+  drawRuleGroups();
+}
+function drawRuleSpace() {
+  const { rules, size, want, limit, missing } = S.rules;
+  const sent = (kind) => rules.filter((r) => r.sent === kind);
+  const whole = sent("whole"), titles = sent("title"), demoted = rules.filter((r) => r.mode === "whole" && r.sent !== "whole");
+  const over = demoted.length, used = over ? want : size, pct = Math.round((used / limit) * 100);
+  const status = over ? badge(t("Não cabe tudo"), "danger") : pct >= 85 || missing ? badge(t("Quase cheia"), "warning") : badge(t("Cabe com folga"), "success");
+  const width = (n) => `style="width:${(n / limit) * 100}%"`;
+  const names = demoted.map((r) => r.title).join("; ");
+  $("#rgSpace").innerHTML = `<div class="rg-space-top"><div><p class="rg-big">${esc(t("{n}% da folha", { n: fmt.format(pct) }))}</p><p class="rg-dim">${esc(
+    over
+      ? t("As inteiras somam {n} caracteres e o limite é {limit}.", { n: fmt.format(want), limit: fmt.format(limit) })
+      : t("{n} de {limit} caracteres. Esse é o limite do Claude Code para cada folha.", { n: fmt.format(size), limit: fmt.format(limit) }),
+  )}</p></div>${status}</div>
+    <div class="rg-bar" role="img" aria-label="${esc(t("{n}% da folha", { n: fmt.format(pct) }))}">${whole.map((r) => `<i ${width(r.size)} title="${esc(r.title)}"></i>`).join("")}${titles.length ? `<i class="is-title" ${width(titles.reduce((sum, r) => sum + r.size, 0))}></i>` : ""}</div>
+    <div class="rg-key rg-dim"><span>${esc(whole.length === 1 ? t("1 inteira") : t("{n} inteiras", { n: whole.length }))}</span><span class="is-title">${esc(t("{n} só com o título", { n: titles.length }))}</span><span class="is-free">${t("Livre")}</span></div>
+    ${over ? `<p class="rg-warn" role="status">${esc(over === 1 ? t("Uma regra inteira não coube e vai só com o título: {names}. Para corrigir, passe alguma regra para “Só o título”.", { names }) : t("{n} regras inteiras não couberam e vão só com o título: {names}. Para corrigir, passe alguma regra para “Só o título”.", { n: over, names }))}</p>` : ""}
+    ${missing ? `<p class="rg-warn is-soft" role="status">${esc(missing === 1 ? t("Um título não coube. O agente é avisado de que existe mais uma regra e de como procurar.") : t("{n} títulos não couberam. O agente é avisado de que existem mais {n} regras e de como procurar.", { n: missing }))}</p>` : ""}`;
+}
+function drawRuleGroups() {
+  const q = fold(rulesView.q);
+  const seen = S.rules.rules.filter((r) => !q || fold(`${r.title} ${r.summary || ""} ${r.content}`).includes(q));
+  const row = (r) => {
+    const open = rulesView.open.has(r.id);
+    return `<li class="rg-row"><button type="button" class="rg-open" data-open="${r.id}" aria-expanded="${open}">${icon("chevron", 14)}<span><b>${esc(r.title)}</b>${r.summary ? `<small>${esc(r.summary)}</small>` : ""}</span></button>
+      <fieldset class="rg-seg" aria-label="${esc(t("Como enviar: {title}", { title: r.title }))}">${RULE_MODES.map(([mode, label]) => `<label><input type="radio" name="${r.id}" value="${mode}"${r.mode === mode ? " checked" : ""} />${label}</label>`).join("")}</fieldset>
+      ${open ? `<div class="rg-text"><p>${esc(r.content)}</p><a class="as-btn as-btn-secondary as-btn-sm" href="#/memorias/${r.id}">${t("Abrir para editar")}</a></div>` : ""}</li>`;
+  };
+  $("#rgGroups").innerHTML = RULE_MODES.map(([mode, label, hint]) => {
+    const list = seen.filter((r) => r.mode === mode);
+    return `<section class="rg-group" aria-labelledby="rg-${mode}"><h2 class="rg-gh" id="rg-${mode}">${label} <span>${fmt.format(list.length)}</span></h2><p class="rg-dim">${hint}</p>
+      ${list.length ? `<ul class="rg-list">${list.map(row).join("")}</ul>` : `<p class="rg-list rg-none">${q ? t("Nada com essa busca aqui.") : t("Nenhuma regra aqui.")}</p>`}</section>`;
+  }).join("");
+}
+// One change at a time: each answer carries the whole sheet, and an old one must not land on top of a newer.
+function changeRule(id, mode, undo = true) {
+  rulesQueue = rulesQueue.then(async () => {
+    const before = S.rules.rules.find((r) => r.id === id)?.mode;
+    try {
+      setRules(await api(`/dashboard/api/rules/${id}`, { method: "PUT", body: JSON.stringify({ mode }) }));
+      toast(t("Agora: {mode}", { mode: ruleModeLabel(mode) }), undo && before ? { action: { label: t("Desfazer"), run: () => changeRule(id, before, false) } } : {});
+    } catch (e) {
+      reportError(e);
+    }
+    if (S.route !== "regras" || !$("#rgGroups")) return;
+    // Safari does not focus a clicked radio: focus stays on the page around it.
+    const at = document.activeElement, focused = at?.name === id || at === document.body || at === $("#main");
+    drawRules();
+    if (focused) $(`input[name="${id}"]:checked`)?.focus({ preventScroll: true });
+  });
 }
 
 /* ================= Saúde ================= */
@@ -1015,6 +1126,7 @@ function paletteCommands() {
     { label: t("Memórias"), hint: "1", run: () => go("#/memorias") },
     { label: t("Saúde da memória"), hint: "2", run: () => go("#/saude") },
     { label: t("Backup"), hint: "3", run: () => go("#/backup") },
+    { label: t("Regras globais"), hint: "4", run: () => go("#/regras") },
     { label: t("Nova memória"), hint: "N", run: () => openEditor() },
     { label: t("Exportar tudo em JSON"), hint: t("arquivo"), run: () => (location.href = "/dashboard/api/export?format=json") },
   ];
@@ -1105,13 +1217,13 @@ document.addEventListener("keydown", (e) => {
     if ($("#rail").classList.contains("is-open")) return $("#menuBtn").click();
     return;
   }
-  if (typing || e.ctrlKey || e.metaKey || e.altKey || paletteState || !$("#drawerBack").hidden) return;
-  const routes = { 1: "#/memorias", 2: "#/saude", 3: "#/backup" };
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || paletteState || !$("#drawerBack").hidden || $("dialog[open]")) return;
+  const routes = { 1: "#/memorias", 2: "#/saude", 3: "#/backup", 4: "#/regras" };
   if (routes[e.key]) return go(routes[e.key]);
   if (e.key.toLowerCase() === "n") return (e.preventDefault(), openEditor());
   if (e.key === "/") {
     e.preventDefault();
-    $("#libQ")?.focus();
+    ($("#libQ") || $("#rgQ"))?.focus();
   }
 });
 

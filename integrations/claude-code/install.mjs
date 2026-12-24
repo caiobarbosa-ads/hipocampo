@@ -3,7 +3,7 @@
 //   node integrations/claude-code/install.mjs [claude] [codex] [antigravity]
 // With no names, installs for every client whose folder exists (~/.claude, ~/.codex, ~/.gemini).
 // Copies knowledge-*.mjs (tests excluded) into the client's hooks folder and registers the hooks:
-//   Claude Code  ~/.claude/settings.json      SessionStart, SubagentStart, UserPromptSubmit, Stop
+//   Claude Code  ~/.claude/settings.json      SessionStart (two), SubagentStart, UserPromptSubmit, Stop
 //   Codex        ~/.codex/hooks.json          the same events (trust them once with /hooks)
 //   Antigravity  ~/.gemini/config/hooks.json  SessionStart, PreInvocation (once per message), Stop
 // With --setup (the Instalação tab of the dashboard, for a new PC) it also downloads the other
@@ -25,7 +25,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // Where the hook scripts are copied from: this folder, or the download folder after --setup.
 let src = here;
 const home = os.homedir();
-const OURS = /knowledge-(session-start|prompt|stop)\.mjs/;
+const OURS = /knowledge-(session-start|rules|prompt|stop)\.mjs/;
 
 // What the installer says, in --language=pt|es|en (the dashboard fills it in) or the system's language.
 const SAY = {
@@ -111,6 +111,8 @@ const say = (key, params = {}) => SAY[LANG][key].replace(/\{(\w+)\}/g, (_, k) =>
 
 export const HOOKS = [
   { event: "SessionStart", script: "knowledge-session-start.mjs", timeout: 10 },
+  // Its own hook: Claude Code measures the 10,000 character cap per hook, so rules never push out the project's state.
+  { event: "SessionStart", script: "knowledge-rules.mjs", timeout: 10 },
   { event: "SubagentStart", script: "knowledge-session-start.mjs", timeout: 10 },
   { event: "UserPromptSubmit", script: "knowledge-prompt.mjs", timeout: 15 },
   { event: "Stop", script: "knowledge-stop.mjs", timeout: 10 },
@@ -138,13 +140,13 @@ export function withAgyHooks(config, dir, url = "") {
   const knowledge = {};
   for (const { event, script, timeout } of HOOKS) {
     const name = AGY_EVENTS[event];
-    if (name) knowledge[name] = [{ type: "command", command: command(dir, script, "antigravity", url), timeout }];
+    if (name) (knowledge[name] ??= []).push({ type: "command", command: command(dir, script, "antigravity", url), timeout });
   }
   return { ...config, knowledge };
 }
 
 // Files the server hands out at /api/install/<name> (install.mjs itself is fetched first by hand).
-export const FILES = ["knowledge-lib.mjs", "knowledge-session-start.mjs", "knowledge-prompt.mjs", "knowledge-stop.mjs", "regras-knowledge.md"];
+export const FILES = ["knowledge-lib.mjs", "knowledge-session-start.mjs", "knowledge-rules.mjs", "knowledge-prompt.mjs", "knowledge-stop.mjs", "regras-knowledge.md"];
 const RULES_MARK = "MCP `knowledge`";
 
 // Pure: Codex config.toml with [mcp_servers.knowledge] replaced by native streamable HTTP.
@@ -294,9 +296,9 @@ async function setup({ url, token, claudeDir, codexDir, agyDir, want }) {
 }
 
 async function check(url, token) {
-  const res = await fetch(`${url}/api/state/global`, { headers: { authorization: `Bearer ${token}` } }).catch(() => null);
+  const res = await fetch(`${url}/api/rules`, { headers: { authorization: `Bearer ${token}` } }).catch(() => null);
   const body = res?.ok ? await res.json() : null;
-  console.log(body ? say("checkOk", { n: body.always?.length ?? 0 }) : say("checkBad", { status: res?.status ?? say("noConnection") }));
+  console.log(body ? say("checkOk", { n: body.rules.filter((r) => r.sent !== "none").length }) : say("checkBad", { status: res?.status ?? say("noConnection") }));
 }
 
 async function main() {

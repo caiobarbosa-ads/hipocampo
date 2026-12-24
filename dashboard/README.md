@@ -27,6 +27,8 @@ Search lives in MCP and the API (`/api/search`); the dashboard does not call it.
   status, order), export of the filtered set as JSON or Markdown, and the reader alongside: edit,
   confirm it holds (`verified: true`), archive or reactivate, **Superseded by…** (the
   palette picks the current one), related memories by vector, details and version history.
+- **Global rules** (`#/regras`): how each rule of the `global` project reaches the agents when a session
+  starts (full text, title only or not sent), the space used and the exact text the agent gets.
 - **Health** (`#/saude`): health score; curation queue in tabs by problem and by
   project (open, keep one of two duplicates, confirm); automatic curator (model,
   schedule, last run, **Run now**); system (API, latency, vector model,

@@ -53,9 +53,10 @@ test("the installer registers each hook once and keeps everything else", () => {
   const twice = withHooks(once, "C:\\Users\\x\\.claude\\hooks");
   assert.deepEqual(twice, once);
   assert.equal(once.model, "opus");
-  assert.equal(once.hooks.SessionStart.length, 2);
+  assert.equal(once.hooks.SessionStart.length, 3);
   assert.equal(once.hooks.SessionStart[0].hooks[0].command, "outro");
   assert.equal(once.hooks.SessionStart[1].hooks[0].command, 'node "C:/Users/x/.claude/hooks/knowledge-session-start.mjs"');
+  assert.match(once.hooks.SessionStart[2].hooks[0].command, /knowledge-rules\.mjs/);
   const codex = withHooks({}, "C:/c/hooks", "codex", "https://rag");
   assert.equal(codex.hooks.Stop[0].hooks[0].command, 'node "C:/c/hooks/knowledge-stop.mjs" --client=codex --url=https://rag');
   for (const { event } of HOOKS) assert.ok(once.hooks[event].length >= 1, event);
@@ -101,6 +102,7 @@ test("Antigravity input and hooks file", () => {
   assert.deepEqual(input, { session_id: "c1", cwd: "C:/r", prompt: "oi", transcript_path: "t", hook_event_name: "Stop", stop_hook_active: true });
   const config = withAgyHooks({ outro: { Stop: [] } }, "C:/g/hooks", "https://rag");
   assert.deepEqual(Object.keys(config.knowledge), ["SessionStart", "PreInvocation", "Stop"]);
+  assert.equal(config.knowledge.SessionStart.length, 2);
   assert.ok(config.outro);
   assert.match(config.knowledge.PreInvocation[0].command, /knowledge-prompt\.mjs" --client=antigravity --url=https:\/\/rag$/);
 });
@@ -247,5 +249,43 @@ test("setup keeps the first backup of each config and writes the key only where 
   } finally {
     server.close();
     fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("the project's text stays under the cap at the server's limits and the rules come in their own hook", async () => {
+  const { createServer } = await import("node:http");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const { fileURLToPath } = await import("node:url");
+  let state;
+  const server = createServer((req, res) => res.end(JSON.stringify(req.url === "/api/rules" ? { text: "SHEET" } : state)));
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const run = async (name) => {
+    const child = promisify(execFile)(process.execPath, [fileURLToPath(new URL(name, import.meta.url))], {
+      env: { ...process.env, KNOWLEDGE_MCP_TOKEN: "T", KNOWLEDGE_URL: `http://127.0.0.1:${server.address().port}` },
+    });
+    child.child.stdin.end(JSON.stringify({ hook_event_name: "SessionStart", cwd: process.cwd() }));
+    return JSON.parse((await child).stdout).hookSpecificOutput.additionalContext;
+  };
+  const make = (stateSize, count) => ({
+    project: "p",
+    always: [{ id: "rule0000-x", title: "Regra", content: "r".repeat(6000) }],
+    state: { id: "state000-x", updated_at: "2026-12-24", content: "e".repeat(stateSize) },
+    essentials: Array.from({ length: count }, (_, i) => ({ id: `ess000${String(i).padStart(2, "0")}-x`, type: "fato", title: "T".repeat(80), summary: "s".repeat(240) })),
+  });
+  try {
+    state = make(6000, 12);
+    const full = await run("knowledge-session-start.mjs");
+    assert.ok(full.length <= 10000, `${full.length} characters`);
+    assert.doesNotMatch(full, /rule0000/);
+    assert.match(full, /knowledge_get state000 traz o resto/);
+    assert.match(full, /ess00011/);
+    assert.match(full, /grave onde parou/);
+    state = make(6000, 2);
+    assert.doesNotMatch(await run("knowledge-session-start.mjs"), /cortado/);
+    assert.equal(await run("knowledge-rules.mjs"), "SHEET");
+  } finally {
+    server.closeAllConnections();
+    server.close();
   }
 });

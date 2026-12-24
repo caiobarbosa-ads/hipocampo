@@ -60,6 +60,23 @@ test('writing asks for a decision near an existing memory and applies it', async
   } finally { await db.close(); }
 });
 
+test('global rules: the way each one is sent is a tag, and other memories are refused', async () => {
+  const { db, memory } = await setup();
+  try {
+    const add = (input) => memory.write({ project: 'global', type: 'regra', content: 'Texto de 24/12/2026.', ...input }, { requireDecision: false });
+    const rule = await add({ title: 'Regra A', tags: ['ui', 'sempre'] });
+    await add({ title: 'Regra B' });
+    const other = await add({ title: 'De um projeto', project: 'app', tags: ['sempre'] });
+    const first = await memory.rules();
+    expect(first.rules.map((r) => [r.title, r.sent]).sort()).toEqual([['Regra A', 'whole'], ['Regra B', 'none']]);
+    const after = await memory.setRule(rule.id, 'title');
+    expect(after.text).toContain(`- ${rule.id.slice(0, 8)} · Regra A`);
+    expect(after.rules.find((r) => r.id === rule.id).tags).toEqual(['sempre-titulo', 'ui']);
+    expect((await memory.setRule(rule.id, 'none')).text).toBe('');
+    await expect(memory.setRule(other.id, 'none')).rejects.toMatchObject({ status: 404 });
+  } finally { await db.close(); }
+});
+
 test('one state per project, episodes expire and the review queue explains what to fix', async () => {
   const { db, memory } = await setup({ backup: [1, 0, 0], 'cópia': [0.98, 0.05, 0], 'porta 3001': [0.45, 0.89, 0], porta: [0, 1, 0] });
   try {

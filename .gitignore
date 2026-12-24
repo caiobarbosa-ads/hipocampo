@@ -21,5 +21,6 @@ backups/
 deploys.log
 compose.override.yaml
 
-# Local agent state
+# Local agent state and inspiration boards
+.21st/inspiracao/
 .claude/

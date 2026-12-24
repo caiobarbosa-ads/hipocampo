@@ -11,7 +11,7 @@ Long-term memory for AI agents. Claude Code, Codex and Antigravity write to and 
 ## What's inside
 
 - **MCP server and API** (`app/`): stores memories in PostgreSQL with pgvector and searches by meaning and by text at the same time. Vectors are computed on your own machine (BGE-M3 model), with nothing sent out.
-- **Web dashboard** (`dashboard/`): Memories, Health, Backup and Install screens, in Portuguese, Spanish and English.
+- **Web dashboard** (`dashboard/`): Memories, Global rules, Health, Backup and Install screens, in Portuguese, Spanish and English.
 - **Agent integration** (`integrations/claude-code/`): hooks that bring the right memories into the conversation, and rules that teach the agent to write good ones.
 - **Automatic curator**: every night it archives what expired and tidies up large or poorly written memories, without ever deleting anything.
 
