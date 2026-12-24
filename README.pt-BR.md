@@ -87,7 +87,7 @@ Cada instalação cria as próprias senhas e chaves, e o repositório não traz 
 
 ## Desenvolvimento
 
-Testes: `npm ci` e `npm test` em `app/`; `npm ci`, `npx playwright install chromium firefox` e `npm test` em `dashboard/`. Como contribuir: [CONTRIBUTING.md](CONTRIBUTING.md#português). Antes de enviar uma mudança, rode `node scripts/verificar.mjs` e só envie se ele terminar com `GATE OPEN`. Detalhes técnicos: [app/README.pt-BR.md](app/README.pt-BR.md) e [dashboard/README.pt-BR.md](dashboard/README.pt-BR.md).
+Testes: `npm ci` e `npm test` em `app/`; `npm ci`, `npx playwright install chromium firefox webkit` e `npm test` em `dashboard/`. Como contribuir: [CONTRIBUTING.md](CONTRIBUTING.md#português). Antes de enviar uma mudança, rode `node scripts/verificar.mjs` e só envie se ele terminar com `GATE OPEN`. Detalhes técnicos: [app/README.pt-BR.md](app/README.pt-BR.md) e [dashboard/README.pt-BR.md](dashboard/README.pt-BR.md).
 
 ## Licença
 

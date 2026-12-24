@@ -41,8 +41,8 @@ jobs:
       - name: Install dashboard dependencies
         run: npm ci
         working-directory: dashboard
-      - name: Install Chromium and Firefox for Playwright
-        run: npx playwright install --with-deps chromium firefox
+      - name: Install Chromium, Firefox and WebKit for Playwright
+        run: npx playwright install --with-deps chromium firefox webkit
         working-directory: dashboard
       - name: Run the gate (syntax, app, dashboard, hooks and translation tests)
         run: node scripts/verificar.mjs

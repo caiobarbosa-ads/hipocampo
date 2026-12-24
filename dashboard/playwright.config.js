@@ -11,9 +11,18 @@ export default defineConfig({
       testMatch: "**/app.spec.js",
       use: { browserName: "firefox", launchOptions: { args: [] } },
     },
+    {
+      name: "webkit-app",
+      testMatch: "**/app.spec.js",
+      use: { browserName: "webkit", launchOptions: { args: [] } },
+    },
   ],
   use: {
     locale: "pt-BR",
+    timezoneId: "America/Sao_Paulo",
+    viewport: { width: 1440, height: 900 },
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
     launchOptions: {
       args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
     },
